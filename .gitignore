@@ -1,0 +1,88 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.coverage
+coverage.xml
+*.egg-info/
+dist/
+build/
+*.egg
+*.whl
+*.pyc
+*.pyo
+*.pyd
+
+# Виртуальные окружения
+venv/
+env/
+.venv/
+ENV/
+
+# PyCharm / JetBrains
+.idea/
+*.iml
+*.iws
+__pycache__/
+out/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/dictionaries/
+.idea/shelf/
+.idea/dataSources/
+.idea/dataSourcesLocal.xml
+.idea/scopes/
+.idea/vcs.xml
+.idea/modules.xml
+.idea/compiler.xml
+.idea/inspectionProfiles/
+
+# Логи и временные файлы
+*.log
+*.logs
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# Данные и кэш проекта
+data/
+!data/.gitkeep   # если хочешь оставить пустую папку в git
+
+# Специфично для проекта
+raw_sheets/
+schedule_from_google_*.csv
+groups_from_google_*.txt
+google_raw_sheets_hash.json
+google_schedule_hash.json
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Другие IDE / редакторы
+.vscode/
+*.sublime-project
+*.sublime-workspace
+
+# Зависимости (если используешь requirements.txt)
+requirements.txt.lock
+poetry.lock
+Pipfile.lock
+
+# Документация и отчёты
+htmlcov/
+.coverage.*
+coverage.xml
+junit.xml
