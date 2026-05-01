@@ -10,6 +10,8 @@ from extract_lessons import extract_lessons
 from dto import Sheet
 
 RAW_DIR = Path("data/raw_sheets")
+from sheet import Sheet
+from config.settings import settings
 
 
 def get_latest_timestamp() -> str | None:
@@ -17,7 +19,7 @@ def get_latest_timestamp() -> str | None:
     Находит самый свежий timestamp из всех raw_*.csv файлов.
     Возвращает строку вида '2026-03-13_14-30-00' или None
     """
-    files = list(RAW_DIR.glob("raw_*.csv"))
+    files = list(settings.RAW_SHEETS_DIR.glob("raw_*.csv"))
     if not files:
         return None
 
@@ -56,7 +58,7 @@ def load_latest_raw_sheets() -> List[Sheet]:
 
     sheets = []
 
-    for raw_path in RAW_DIR.glob(f"raw_{latest_ts}_*.csv"):
+    for raw_path in settings.RAW_SHEETS_DIR.glob(f"raw_{latest_ts}_*.csv"):
         sheet_name = raw_path.stem.split('_', 3)[-1].replace('_', ' ')
         print(f"   Загрузка: {raw_path.name} → лист '{sheet_name}'")
 
@@ -80,25 +82,29 @@ def main_parse_raw():
         print("Нет данных для парсинга")
         return
 
-    # 2. Извлекаем группы (из всех листов)
-    all_groups = extract_groups_from_sheets(raw_sheets)
+    # 2. Извлекаем уникальные группы (из всех листов)
+    all_groups = set()
+    for sheet in raw_sheets:
+        all_groups.update(sheet.groups)
+    all_groups = sorted(all_groups)
 
-    # 3. Парсим уроки
+    if not all_groups:
+        print("Не было найдено ни одной группы. Файлы не будут сформированы.")
+        return
+
+    # 3. Извлекаем уроки из всех листов
     all_lessons = []
     for sheet in raw_sheets:
-        processed = extract_lessons(sheet)
-        all_lessons.extend(processed)
-        print(f"✓ {sheet.name}: {len(processed)} уроков")
+        all_lessons.extend(sheet.lessons)
+        print(f"✓ {sheet.name}: {len(sheet.lessons)} уроков")
 
     if not all_lessons:
-        print("Нет уроков после парсинга")
-        return
+        print("Не было найдено ни одного урока")
 
     check_for_duplicates(all_lessons)
 
     # 4. Сохраняем финальные файлы
     timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M')
-    os.makedirs('data', exist_ok=True)
 
     lessons_filename = f"data/schedule_from_google_{timestamp}.csv"
     fieldnames = ['date', 'lesson_number', 'subject', 'teacher', 'group',
@@ -116,6 +122,7 @@ def main_parse_raw():
     print(f"\n✅ Парсинг завершён!")
     print(f"   Уроки:  {lessons_filename} ({len(all_lessons)} строк)")
     print(f"   Группы: {groups_filename} ({len(all_groups)} шт)")
+
 
 if __name__ == '__main__':
     main_parse_raw()
