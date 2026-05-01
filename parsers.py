@@ -22,6 +22,8 @@ TEACHER_RE = re.compile(
     r'([А-ЯЁ][а-яё\-]+(?:[\s\.]+[А-ЯЁа-яё]\.?\s?[А-ЯЁа-яё]?\.?)?)\s*$'
 )
 
+CLASSROOM_STIP_CHARS = string.whitespace + string.punctuation
+
 
 # ====================== ПАРСЕР ======================
 def parse_date_str(text: str) -> str | None:
@@ -173,7 +175,8 @@ def parse_lesson_cell(raw: str):
 
                 if not any(k in inside_lower for k in CLASSROOM_EXCLUDE) and not is_subgroup:
                     # Убираем приставку "ауд.", "ауд", "ауд " и т.п.
-                    cleaned_inside = re.sub(r'^(ауд\.?|ауд)\s*', '', inside, flags=re.IGNORECASE).strip()
+                    cleaned_inside = re.sub(r'^(ауд\.?|ауд)\s*', '', inside, flags=re.IGNORECASE)
+                    cleaned_inside = cleaned_inside.strip(CLASSROOM_STIP_CHARS)
                     classroom = cleaned_inside if cleaned_inside else inside
 
                     content = content[:last.start()].rstrip()
