@@ -21,6 +21,7 @@ build/
 # Виртуальные окружения
 venv/
 env/
+.env
 .venv/
 ENV/
 
@@ -56,13 +57,6 @@ out/
 data/
 !data/.gitkeep   # если хочешь оставить пустую папку в git
 
-# Специфично для проекта
-raw_sheets/
-schedule_from_google_*.csv
-groups_from_google_*.txt
-google_raw_sheets_hash.json
-google_schedule_hash.json
-
 # macOS
 .DS_Store
 
@@ -86,3 +80,10 @@ htmlcov/
 .coverage.*
 coverage.xml
 junit.xml
+
+# Специфично для проекта
+raw_sheets/
+schedule_from_google_*.csv
+groups_from_google_*.txt
+google_raw_sheets_hash.json
+google_schedule_hash.json

@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from config.settings import settings
 from fetch import fetch_all_sheets
 
 
@@ -79,12 +80,13 @@ def save_raw_sheets_if_changed(all_sheets_data: List[Dict]) -> List[Path]:
 
     # 1. Читаем текущее состояние
     state = {}
-    if HASH_STATE_FILE.exists():
+    hash_file = settings.HASH_STATE_FILE
+    if hash_file.exists():
         try:
-            with open(HASH_STATE_FILE, encoding='utf-8') as f:
+            with open(hash_file, encoding='utf-8') as f:
                 state = json.load(f)
         except Exception as e:
-            print(f"Не удалось прочитать {HASH_STATE_FILE}: {e}")
+            print(f"Не удалось прочитать {hash_file}: {e}")
 
     state.setdefault("sheets", {})
 
@@ -120,7 +122,7 @@ def save_raw_sheets_if_changed(all_sheets_data: List[Dict]) -> List[Path]:
 
         # 6. Сохраняем новый
         filename = f"raw_{timestamp}_{normalize_sheet_name(sheet_name)}.csv"
-        filepath = RAW_DIR / filename
+        filepath = settings.RAW_SHEETS_DIR / filename
 
         with open(filepath, 'w', newline='', encoding='utf-8-sig') as f:
             writer = csv.writer(f)
@@ -137,7 +139,7 @@ def save_raw_sheets_if_changed(all_sheets_data: List[Dict]) -> List[Path]:
         }
 
         # Сохраняем json после каждого листа (защита от сбоев)
-        with open(HASH_STATE_FILE, 'w', encoding='utf-8') as f:
+        with open(hash_file, 'w', encoding='utf-8') as f:
             json.dump(state, f, ensure_ascii=False, indent=2)
 
         saved_files.append(filepath)
@@ -145,22 +147,10 @@ def save_raw_sheets_if_changed(all_sheets_data: List[Dict]) -> List[Path]:
     return saved_files
 
 
-SPREADSHEET_ID = "1QxI_sdewEffwRj1H2Nju4QN-KDjTDzqxPYyyl3fkWSo"
-
-SHEETS = [
-    {"name": "1 курс", "gid": 1292802479},
-    {"name": "2 курс", "gid": 429948319},
-    {"name": "3 курс", "gid": 637517473},
-    {"name": "4-5 курс", "gid": 1161741316},
-    {"name": "ДО ХАБ", "gid": 1612878444},
-]
-
-
-# ====================== ОСНОВНАЯ ФУНКЦИЯ ======================
 def main():
-    print("=== Запуск сбора сырых CSV листов ===")
+    print("=== Начинается получение сырых CSV с листов ===")
 
-    all_sheets_data = fetch_all_sheets(SPREADSHEET_ID, SHEETS)
+    all_sheets_data = fetch_all_sheets(settings.SPREADSHEET_ID, settings.SHEETS)
 
     print("Сохранение сырых CSV...")
     saved_files = save_raw_sheets_if_changed(all_sheets_data)

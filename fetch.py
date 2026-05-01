@@ -1,8 +1,8 @@
-import requests
 import json
 import time
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
+import requests
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 BASE = "https://docs.google.com/spreadsheets/d/{id}/gviz/tq?tqx=out:json&gid={gid}"
 
@@ -16,8 +16,6 @@ BASE = "https://docs.google.com/spreadsheets/d/{id}/gviz/tq?tqx=out:json&gid={gi
 def fetch_sheet(spreadsheet_id: str, gid: int, sheet_name: str):
     url = BASE.format(id=spreadsheet_id, gid=gid)
     print(f"\n→ Загружаю лист: {sheet_name} (gid={gid})")
-
-
 
     try:
         start = time.time()
@@ -79,13 +77,3 @@ def fetch_all_sheets(spreadsheet_id: str, sheets: list):
     print(f"Всего листов: {len(sheets)}")
 
     return all_rows
-
-if __name__ == '__main__':
-    SHEETS = [
-        {"name": "1 курс", "gid": 1292802479},
-        {"name": "2 курс", "gid": 429948319},
-        {"name": "3 курс", "gid": 637517473},
-        {"name": "4-5 курс", "gid": 1161741316},
-        {"name": "ДО ХАБ", "gid": 1612878444},
-    ]
-    print(fetch_sheet("1QxI_sdewEffwRj1H2Nju4QN-KDjTDzqxPYyyl3fkWSo", 637517473,  "3 курс"))
