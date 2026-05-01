@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+  :root {
+    --primary: #1a73e8;
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --border: #e6e9ef;
+    --text: #1f2a44;
+    --muted: #6b7280;
+  }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    margin: 0;
+    padding: 20px 16px;
+    background: linear-gradient(135deg, #f5f7fa 0%, #e4e9f2 100%);
+    min-height: 100vh;
+    color: var(--text);
+  }
+
+  .container {
+    max-width: 768px;
+    margin: 0 auto;
+  }
+
+  .header {
+    margin-bottom: 16px;
+  }
+
+  .back {
+    display: inline-block;
+    margin-bottom: 12px;
+    color: var(--primary);
+    text-decoration: none;
+    font-size: 14px;
+  }
+
+  .title {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .title span {
+    color: var(--primary);
+  }
+
+  .table-wrapper {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  th, td {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid rgba(0,0,0,0.06);
+    vertical-align: middle;
+  }
+
+  th:last-child,
+  td:last-child {
+    border-right: none;
+  }
+
+  thead th {
+    background: #f8fafc;
+    font-weight: 600;
+    text-align: left;
+    color: #374151;
+  }
+
+  /* Дата */
+  .date-row td {
+    background: #eef2ff;
+    text-align: center;
+    font-weight: 600;
+    color: #374151;
+    padding: 10px;
+    border-bottom: 1px solid #dbe2ff;
+  }
+
+  /* Разделение пар */
+  .pair-start td {
+    border-top: 2px solid #d4d9e3;
+  }
+
+  /* Колонки */
+  .col-pair     { width: 50px; text-align: center; }
+  .col-subject  { }
+  .col-main     { width: 170px; }
+  .col-subgroup { width: 60px; text-align: center; }
+  .col-room     { width: 80px; text-align: center; }
+
+  /* Предмет */
+  .subject {
+    font-weight: 600;
+  }
+
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Пустой день */
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 18px;
+    font-size: 13px;
+  }
+
+  /* Мобильная адаптация */
+  @media (max-width: 600px) {
+
+    body {
+      padding: 16px 10px;
+    }
+
+    .title {
+      font-size: 18px;
+    }
+
+    table {
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 6px 4px;
+    }
+
+    .col-main {
+      width: 140px;
+    }
+  }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">
+  <a class="back" href="<?= baseUrl ?>">← Назад</a>
+  <div class="title">
+    Расписание:
+    <span><?= mode === 'teacher' ? teacher : group ?></span>
+  </div>
+</div>
+
+  <div class="table-wrapper">
+    <table>
+
+      <tr>
+        <th class="col-pair">Пара</th>
+        <th class="col-subject">Предмет</th>
+        <th class="col-main">
+          <?= mode === 'teacher' ? 'Группа' : 'Преподаватель' ?>
+        </th>
+        <th class="col-subgroup">Подгр</th>
+        <th class="col-room">Кабинет</th>
+      </tr>
+
+      <?
+      const formatDate = (iso) => {
+        const d = new Date(iso);
+        return d.toLocaleDateString('ru-RU', {
+          weekday: 'long',
+          day: '2-digit',
+          month: '2-digit'
+        });
+      };
+      ?>
+
+      <? Object.keys(data).sort().forEach(date => { ?>
+
+        <!-- Строка даты -->
+        <tr class="date-row">
+          <td colspan="5"><?= formatDate(date) ?></td>
+        </tr>
+
+        <? if (Object.keys(data[date]).length === 0) { ?>
+          <tr>
+            <td colspan="5" class="empty">
+              Нет занятий
+            </td>
+          </tr>
+        <? } ?>
+
+        <? Object.keys(data[date]).sort((a,b) => Number(a)-Number(b)).forEach(pair => { ?>
+
+          <?
+            const subjects = data[date][pair];
+            let pairRowCount = 0;
+            subjects.forEach(s => pairRowCount += s.rows.length);
+          ?>
+
+          <? let pairRendered = false; ?>
+
+          <? subjects.forEach(subject => { ?>
+            <? const subjectRowCount = subject.rows.length; ?>
+            <? let subjectRendered = false; ?>
+
+            <? subject.rows.forEach((row, i) => { ?>
+
+              <tr class="<?= !pairRendered ? 'pair-start' : '' ?>">
+
+                <!-- Пара -->
+                <? if (!pairRendered) { ?>
+                  <td class="col-pair" rowspan="<?= pairRowCount ?>">
+                    <?= pair ?><?= row.hour ? " (" + row.hour + "ч)" : "" ?>
+                  </td>
+                  <? pairRendered = true; ?>
+                <? } ?>
+
+                <!-- Предмет + примечание в одну строку -->
+                <? if (!subjectRendered) { ?>
+                  <td class="col-subject" rowspan="<?= subjectRowCount ?>">
+                    <strong><?= subject.subject ?></strong>
+                    <? if (subject.note) { ?>
+                      <span class="note"> (<?= subject.note ?>)</span>
+                    <? } ?>
+                  </td>
+                  <? subjectRendered = true; ?>
+                <? } ?>
+
+                <!-- Группа / Преподаватель -->
+                <td class="col-main">
+                  <?= mode === 'teacher' ? row.group : row.teacher ?>
+                </td>
+
+                <!-- Подгруппа -->
+                <td class="col-subgroup">
+                  <?= row.subgroup || '' ?>
+                </td>
+
+                <!-- Кабинет -->
+                <td class="col-room"><?= row.room || '' ?></td>
+
+              </tr>
+
+            <? }) ?>
+          <? }) ?>
+
+        <? }) ?>
+
+      <? }) ?>
+
+    </table>
+  </div>
+
+</div>
+
+</body>
+</html>

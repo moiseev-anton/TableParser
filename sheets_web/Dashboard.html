@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      margin: 0;
+      padding: 20px 16px;
+      background: linear-gradient(135deg, #f5f7fa 0%, #e4e9f2 100%);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 600;
+      text-align: center;
+      color: #1f2a44;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #555;
+      font-size: 15px;
+      margin-bottom: 30px;
+    }
+
+    /* Вкладки */
+    .tabs {
+      display: flex;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      padding: 6px;
+      margin-bottom: 32px;
+      max-width: 420px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 14px 20px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .tab.active {
+      background: var(--primary);
+      color: white;
+      box-shadow: 0 2px 8px rgba(26, 115, 232, 0.3);
+    }
+
+    .tab:not(.active) {
+      color: #444;
+    }
+
+    /* Контент */
+    .content {
+      display: none;
+    }
+
+    .content.active {
+      display: block;
+    }
+
+    .section {
+      margin-bottom: 36px;
+    }
+
+    .section-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #1f2a44;
+      margin-bottom: 12px;
+      padding-left: 4px;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: white;
+      padding: 16px 12px;
+      border-radius: 12px;
+      text-align: center;
+      text-decoration: none;
+      color: #1f2a44;
+      font-weight: 500;
+      font-size: 15.5px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+      transition: all 0.25s ease;
+      border: 1px solid #f0f0f0;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(26, 115, 232, 0.15);
+      border-color: var(--primary);
+    }
+
+    /* Мобильная адаптация */
+    @media (max-width: 480px) {
+      .cards {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 10px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .card {
+        font-size: 15px;
+        padding: 14px 10px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>Расписание занятий</h1>
+  <p class="subtitle">Выберите группу или преподавателя</p>
+
+  <!-- Вкладки -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('groups')">Группы</div>
+    <div class="tab" onclick="showTab('teachers')">Преподаватели</div>
+  </div>
+
+  <!-- Группы -->
+  <div id="groups-content" class="content active">
+    <? Object.keys(groups).sort().forEach(faculty => { ?>
+      <div class="section">
+        <div class="section-title">
+          <?= faculty || "Без факультета" ?>
+        </div>
+        <div class="cards">
+          <? groups[faculty].sort().forEach(g => { ?>
+            <a class="card" href="<?= baseUrl ?>?mode=group&group=<?= g ?>">
+              <?= g ?>
+            </a>
+          <? }) ?>
+        </div>
+      </div>
+    <? }) ?>
+  </div>
+
+  <!-- Преподаватели -->
+  <div id="teachers-content" class="content">
+    <? Object.keys(teachers).sort().forEach(letter => { ?>
+      <div class="section">
+        <div class="section-title">
+          <?= letter ?>
+        </div>
+        <div class="cards">
+          <? teachers[letter].forEach(t => { ?>
+            <a class="card" href="<?= baseUrl ?>?mode=teacher&teacher=<?= t ?>">
+              <?= t ?>
+            </a>
+          <? }) ?>
+        </div>
+      </div>
+    <? }) ?>
+  </div>
+
+</div>
+
+<script>
+function showTab(tab) {
+  document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+  document.getElementById(tab + '-content').classList.add('active');
+
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  if (tab === 'groups') {
+    document.querySelectorAll('.tab')[0].classList.add('active');
+  } else {
+    document.querySelectorAll('.tab')[1].classList.add('active');
+  }
+}
+</script>
+
+</body>
+</html>
