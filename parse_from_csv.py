@@ -1,15 +1,17 @@
-import os
-from pathlib import Path
+# @formatter:off
+#  Monkey-патч для jsonapi_client
+from api_client import patch_jsonapi_client
+patch_jsonapi_client(verbose=True)
+# @formatter:on
+
+
 from datetime import datetime
 import csv
 from typing import List
+from jsonapi_client import Session
 
 from check_for_duplicates import check_for_duplicates
-from extract_groups import extract_groups_from_sheets
-from extract_lessons import extract_lessons
-from dto import Sheet
-
-RAW_DIR = Path("data/raw_sheets")
+from repositories import TeacherRepository
 from sheet import Sheet
 from config.settings import settings
 
@@ -72,6 +74,37 @@ def load_latest_raw_sheets() -> List[Sheet]:
     return sheets
 
 
+def mark_known_teachers(
+        lessons: List[dict],
+        teacher_repo: TeacherRepository
+) -> List[dict]:
+    """
+    Помечает каждый урок флагом teacher_known = True/False
+    в зависимости от наличия учителя в БД по short_name.
+    """
+    enriched = []
+    unknown = set()
+
+    for lesson in lessons:
+        lesson_copy = lesson.copy()
+        short_name = lesson.get('teacher')
+
+        is_known = teacher_repo.exists(short_name) if short_name else False
+        lesson_copy['teacher_known'] = is_known
+
+        if not is_known and short_name:
+            unknown.add(short_name)
+
+        enriched.append(lesson_copy)
+
+    if unknown:
+        print(f"\n⚠️  Неизвестных учителей: {len(unknown)}")
+        for name in sorted(unknown):
+            print(f"   - {name}")
+
+    return enriched
+
+
 def main_parse_raw():
     print("=== Парсинг расписания из самых свежих сырых CSV ===")
 
@@ -103,19 +136,32 @@ def main_parse_raw():
 
     check_for_duplicates(all_lessons)
 
-    # 4. Сохраняем финальные файлы
+    # 4. Обогащаем информацию об учителях
+    try:
+        print("\nЗагрузка списка учителей из API...")
+        api_client = Session(server_url=settings.API_BASE_URL)
+        teacher_repo = TeacherRepository(api_client)
+        teacher_repo.refresh()
+    except Exception as e:
+        print(f"⚠️  Не удалось загрузить учителей из API: {e}")
+    else:
+        print("Проверка учителей по базе...")
+        all_lessons = mark_known_teachers(all_lessons, teacher_repo)
+
+    # 5. Сохраняем финальные файлы
     timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M')
 
     lessons_filename = f"data/schedule_from_google_{timestamp}.csv"
-    fieldnames = ['date', 'lesson_number', 'subject', 'teacher', 'group',
-                  'subgroup', 'classroom', 'raw_cell', 'sheet_name', 'notes']
+    groups_filename = f"data/groups_from_google_{timestamp}.txt"
+
+    fieldnames = ['date', 'lesson_number', 'part', 'subject', 'teacher', 'group',
+                  'subgroup', 'classroom', 'raw_cell', 'sheet_name', 'notes', 'teacher_known']
 
     with open(lessons_filename, 'w', newline='', encoding='utf-8-sig') as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(all_lessons)
 
-    groups_filename = f"data/groups_from_google_{timestamp}.txt"
     with open(groups_filename, 'w', encoding='utf-8') as f:
         f.write('\n'.join(all_groups))
 
