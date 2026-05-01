@@ -87,3 +87,5 @@ schedule_from_google_*.csv
 groups_from_google_*.txt
 google_raw_sheets_hash.json
 google_schedule_hash.json
+config/swaps.yaml
+config/excludes.yaml
