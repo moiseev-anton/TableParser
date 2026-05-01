@@ -3,43 +3,10 @@ import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List
 
 from config.settings import settings
 from fetch import fetch_all_sheets
-
-
-RAW_DIR = Path("data/raw_sheets")
-HASH_STATE_FILE = Path("data/google_raw_sheets_hash.json")
-RAW_DIR.mkdir(parents=True, exist_ok=True)
-
-
-# def save_raw_csv(sheet_name: str, rows: list, timestamp: str):
-#     """Сохраняет сырой CSV для одного листа — максимально близко к официальному экспорту"""
-#     filename = f"raw_{timestamp}_{sheet_name.replace(' ', '_')}.csv"
-#     filepath = DATA_DIR / filename
-#
-#     # Собираем все строки
-#     csv_rows = []
-#
-#     for row in rows:
-#         row_data = []
-#         for cell in row.get('c', []):
-#             if cell and isinstance(cell, dict):
-#                 # Приоритет: 'f' (отформатированное значение), потом 'v'
-#                 value = cell.get('f') or cell.get('v') or ''
-#                 row_data.append(str(value).strip())
-#             else:
-#                 row_data.append('')
-#         csv_rows.append(row_data)
-#
-#     # Записываем CSV
-#     with open(filepath, 'w', newline='', encoding='utf-8-sig') as f:
-#         writer = csv.writer(f)
-#         writer.writerows(csv_rows)
-#
-#     print(f"   → Сырой CSV сохранён: {filepath.name} ({len(csv_rows)} строк)")
-#     return filepath
 
 
 def normalize_sheet_name(name: str) -> str:
@@ -156,12 +123,13 @@ def main():
     saved_files = save_raw_sheets_if_changed(all_sheets_data)
 
     print(f"\n✅ Сбор завершён!")
-    print(f"   Сохранено/обновлено сырых файлов: {len(saved_files)}")
+    print(f"\tСохранено/обновлено сырых файлов: {len(saved_files)}")
     if saved_files:
         for f in saved_files:  # первые 3 для примера
             print(f"     {f.name}")
     else:
-        print("   Все листы без изменений → ничего не сохранено.")
+        print("\tВсе листы без изменений → ничего не сохранено.")
+
 
 if __name__ == '__main__':
     main()
