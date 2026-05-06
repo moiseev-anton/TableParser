@@ -11,7 +11,7 @@ from typing import List
 from jsonapi_client import Session
 
 from check_for_duplicates import check_for_duplicates
-from repositories import TeacherRepository
+from repositories import ClassroomRepository, TeacherRepository
 from sheet import Sheet
 from config.settings import settings
 
@@ -89,7 +89,7 @@ def mark_known_teachers(
         lesson_copy = lesson.copy()
         short_name = lesson.get('teacher')
 
-        is_known = teacher_repo.exists(short_name) if short_name else False
+        is_known = teacher_repo.is_exists(short_name) if short_name else False
         lesson_copy['teacher_known'] = is_known
 
         if not is_known and short_name:
@@ -99,6 +99,36 @@ def mark_known_teachers(
 
     if unknown:
         print(f"\n⚠️  Неизвестных учителей: {len(unknown)}")
+        for name in sorted(unknown):
+            print(f"   - {name}")
+
+    return enriched
+
+def mark_known_classrooms(
+        lessons: List[dict],
+        classroom_repo: ClassroomRepository
+) -> List[dict]:
+    """
+    Помечает каждый урок флагом teacher_known = True/False
+    в зависимости от наличия учителя в БД по short_name.
+    """
+    enriched = []
+    unknown = set()
+
+    for lesson in lessons:
+        lesson_copy = lesson.copy()
+        title = lesson.get('classroom')
+
+        is_known = classroom_repo.is_exists(title) if title else False
+        lesson_copy['classroom_known'] = is_known
+
+        if not is_known and title:
+            unknown.add(title)
+
+        enriched.append(lesson_copy)
+
+    if unknown:
+        print(f"\n⚠️  Неизвестных кабинетов: {len(unknown)}")
         for name in sorted(unknown):
             print(f"   - {name}")
 
@@ -137,9 +167,9 @@ def main_parse_raw():
     check_for_duplicates(all_lessons)
 
     # 4. Обогащаем информацию об учителях
+    api_client = Session(server_url=settings.API_BASE_URL)
     try:
         print("\nЗагрузка списка учителей из API...")
-        api_client = Session(server_url=settings.API_BASE_URL)
         teacher_repo = TeacherRepository(api_client)
         teacher_repo.refresh()
     except Exception as e:
@@ -148,14 +178,25 @@ def main_parse_raw():
         print("Проверка учителей по базе...")
         all_lessons = mark_known_teachers(all_lessons, teacher_repo)
 
-    # 5. Сохраняем финальные файлы
+    # 5. Обогащаем информацию о кабинетах
+    try:
+        print("\nЗагрузка списка кабинетов из API...")
+        classroom_repo = ClassroomRepository(api_client)
+        classroom_repo.refresh()
+    except Exception as e:
+        print(f"⚠️  Не удалось загрузить кабинеты из API: {e}")
+    else:
+        print("Проверка кабинетов по базе...")
+        all_lessons = mark_known_classrooms(all_lessons, classroom_repo)
+
+    # 6. Сохраняем финальные файлы
     timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M')
 
     lessons_filename = f"data/schedule_from_google_{timestamp}.csv"
     groups_filename = f"data/groups_from_google_{timestamp}.txt"
 
     fieldnames = ['date', 'lesson_number', 'part', 'subject', 'teacher', 'group',
-                  'subgroup', 'classroom', 'raw_cell', 'sheet_name', 'notes', 'teacher_known']
+                  'subgroup', 'classroom', 'raw_cell', 'sheet_name', 'notes', 'teacher_known', 'classroom_known']
 
     with open(lessons_filename, 'w', newline='', encoding='utf-8-sig') as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
