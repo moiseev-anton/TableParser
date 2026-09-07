@@ -5,6 +5,7 @@ from typing import Optional
 
 from config.loader import load_yaml
 from config.settings import settings
+from lesson_annotations import extract_annotations, extract_unbracketed_classroom, mask_annotation_candidates
 
 
 _raw_swaps = load_yaml(settings.SWAPS_FILE, default={})
@@ -23,6 +24,28 @@ TEACHER_RE = re.compile(
 )
 
 CLASSROOM_STIP_CHARS = string.whitespace + string.punctuation
+SUBGROUP_RE = re.compile(r'\(\s*(\d+)\s*п\s*\)', re.IGNORECASE)
+HOUR_RE = re.compile(
+    r'\(\s*(?:(СР|Самостоятельная\s+работа)\s+)?1\s*ч\.?\s*\)',
+    re.IGNORECASE,
+)
+
+
+def split_lesson_parts(raw: str, protected_subjects=()) -> list[str]:
+    """Split separators, keeping slashes inside words such as UX/UI."""
+    protected = []
+    for subject in protected_subjects:
+        if '/' in subject:
+            pattern = r'(?<!\w)' + r'\s*/\s*'.join(re.escape(p.strip()) for p in subject.split('/')) + r'(?!\w)'
+            protected.extend((m.start(), m.end()) for m in re.finditer(pattern, raw, re.IGNORECASE))
+    boundaries = [m.start() for m in re.finditer('/', raw)
+                  if not any(start <= m.start() < end for start, end in protected)
+                  if not (m.start() > 0 and m.end() < len(raw)
+                          and raw[m.start() - 1].isalpha()
+                          and raw[m.end()].isalpha())]
+    starts = [0] + [position + 1 for position in boundaries]
+    ends = boundaries + [len(raw)]
+    return [raw[start:end].strip() for start, end in zip(starts, ends)]
 
 
 # ====================== ПАРСЕР ======================
@@ -104,30 +127,24 @@ def normalize_teacher(raw: str) -> str | None:
     return f"{surname} {initials[0]}.{initials[1]}."
 
 
-def parse_lesson_cell(raw: str):
+def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
     if not raw or raw.strip() in {'', ' ', '-', 'None'}:
         return []
 
     # Предварительная очистка
     raw = re.sub(r'\.+', '.', raw)
-    raw = re.sub(r'\s*\(СР\)\s*', ' ', raw, flags=re.IGNORECASE)
     # Убираем множественные круглые скобки → оставляем ровно одну пару
     raw = re.sub(r'\(+', '(', raw)
     raw = re.sub(r'\)+', ')', raw)
     raw = raw.strip(" /")
 
     # Разбиваем по /
-    sub_parts = [p.strip() for p in re.split(r'\s*/\s*', raw)]
+    sub_parts = split_lesson_parts(raw, SUBJECTS_SWAPS.values())
 
     # Fallback: если нет /, но два преподавателя — разбиваем по второй фамилии
     if len(sub_parts) == 1:
-        teacher_matches = list(re.finditer(r'[А-ЯЁ][а-яё\-]+\s+[А-ЯЁ]\.?\s?[А-ЯЁ]?\.?', sub_parts[0]))
-
-        # ПРОВЕРКА ЗНАЧЕНИЙ ПО КОТОРЫМ ДЕЛИТСЯ СТРОКА
-        for v in {}: # <- сюда надо добавить начало интересующей строки
-            if raw.startswith(v):
-                for m in teacher_matches:
-                    print(f"\'{m.group(0).strip().lower()}\'")
+        teacher_matches = list(re.finditer(r'[А-ЯЁ][а-яё\-]+\s+[А-ЯЁ]\.?\s?[А-ЯЁ]?\.?',
+                                           mask_annotation_candidates(sub_parts[0])))
 
         valid_matches = [
             m for m in teacher_matches
@@ -135,28 +152,29 @@ def parse_lesson_cell(raw: str):
         ]
 
         if len(valid_matches) >= 2:
-            split_pos = teacher_matches[1].start()
+            split_pos = valid_matches[1].start()
             sub_parts = [sub_parts[0][:split_pos].strip(), sub_parts[0][split_pos:].strip()]
 
-    is_split = len(sub_parts) > 1
     parsed = []
     main_subject = None
+    main_annotations = []
+    time_part = 0
 
-    for idx, part in enumerate(sub_parts):
+    for part in sub_parts:
         part = part.strip()
 
         # Определяем subgroup
-        sub_match = re.search(r'\((\d+)п\)', part)
+        sub_match = SUBGROUP_RE.search(part)
         explicit_sub = int(sub_match.group(1)) if sub_match else None
-
-        if explicit_sub is not None:
-            subgroup = explicit_sub
-        elif is_split:
-            subgroup = idx + 1
-        else:
-            subgroup = 0
-
-        content = part
+        content, annotations, diagnostics = extract_annotations(part, known_subjects=known_subjects)
+        self_study_hour = any(a['kind'] == 'self_study' and a.get('duration_hours') == 1 for a in annotations)
+        if HOUR_RE.search(part) or self_study_hour:
+            time_part += 1
+        if any(a.get('duration_hours') for a in annotations if a['kind'] != 'self_study'):
+            diagnostics.append('annotation_duration_needs_review')
+        # Remove structural markers before looking for a trailing classroom.
+        content = HOUR_RE.sub(' ', content)
+        content = SUBGROUP_RE.sub(' ', content).strip()
 
         # ────────────────────────────────────────────────
         # Блок извлечения кабинета — улучшенный
@@ -181,6 +199,12 @@ def parse_lesson_cell(raw: str):
 
                     content = content[:last.start()].rstrip()
 
+        if classroom is None:
+            content, classroom, room_diagnostics = extract_unbracketed_classroom(content, known_classrooms)
+            diagnostics.extend(room_diagnostics)
+        if '(' in content or ')' in content:
+            diagnostics.append('unresolved_parenthesis')
+
         # ────────────────────────────────────────────────
         # Удаляем все (1п), (2п) и т.п. из оставшегося content
         content = re.sub(r'\s*\(\d ?п?\)\s*', ' ', content)
@@ -204,11 +228,13 @@ def parse_lesson_cell(raw: str):
         if not subject_part:
             subject_part = None
 
-        # main_subject берём строго из первой части
-        if idx == 0:
+        # Inherit only when a continuation does not name its own subject.
+        if subject_part:
             main_subject = subject_part
-
-        final_subject = main_subject if is_split and idx > 0 else subject_part
+            main_annotations = annotations
+        elif not annotations:
+            annotations = [dict(a) for a in main_annotations]
+        final_subject = subject_part or main_subject
 
         if teacher:
             teacher = TEACHER_SWAPS.get(teacher, teacher)
@@ -220,7 +246,25 @@ def parse_lesson_cell(raw: str):
             'subject': final_subject,
             'teacher': teacher,
             'classroom': classroom,
-            'subgroup': subgroup
+            'subgroup': explicit_sub,
+            'part': time_part,
+            'annotations': annotations,
+            'diagnostics': list(dict.fromkeys(diagnostics)),
         })
+
+    # Unmarked continuations within a time part are simultaneous subgroups.
+    for part_number in dict.fromkeys(p['part'] for p in parsed):
+        simultaneous = [p for p in parsed if p['part'] == part_number]
+        used = {p['subgroup'] for p in simultaneous if p['subgroup'] is not None}
+        next_subgroup = 1
+        for p in simultaneous:
+            if p['subgroup'] is None:
+                if len(simultaneous) == 1:
+                    p['subgroup'] = 0
+                else:
+                    while next_subgroup in used:
+                        next_subgroup += 1
+                    p['subgroup'] = next_subgroup
+                    used.add(next_subgroup)
 
     return parsed

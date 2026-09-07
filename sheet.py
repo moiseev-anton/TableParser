@@ -1,5 +1,5 @@
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from typing import List, Optional
 
@@ -10,6 +10,7 @@ from parsers import parse_date_str, parse_lesson_cell, remap_group_name
 class Sheet:
     name: str
     rows: List[List[str]]
+    parser_context: dict = field(default_factory=dict)
 
     @cached_property
     def group_row(self) -> List[Optional[str]]:
@@ -113,12 +114,20 @@ class Sheet:
                 if not raw or raw in {'', ' ', '-', 'None'}:
                     continue
 
-                parsed_lessons = parse_lesson_cell(raw)
+                try:
+                    parsed_lessons = parse_lesson_cell(raw, **self.parser_context)
+                except Exception as error:
+                    parsed_lessons = [{'subject': None, 'teacher': None, 'classroom': None,
+                                       'subgroup': 0, 'part': 0,
+                                       'diagnostics': ['parser_error:' + type(error).__name__]}]
+                if not parsed_lessons:
+                    parsed_lessons = [{'subject': None, 'teacher': None, 'classroom': None,
+                                       'subgroup': 0, 'part': 0, 'diagnostics': ['empty_parse']}]
                 for p in parsed_lessons:
                     output.append({
                         'date': current_date,
                         'lesson_number': lesson_num,
-                        'part': 0,
+                        'part': p.get('part', 0),
                         'subject': p['subject'],
                         'teacher': p['teacher'],
                         'group': group,
@@ -126,7 +135,10 @@ class Sheet:
                         'classroom': p['classroom'],
                         'raw_cell': raw,
                         'sheet_name': self.name,
-                        'notes': 'multiple teachers' if len(parsed_lessons) > 1 else '',
+                        'annotations': p.get('annotations', []),
+                        'diagnostics': p.get('diagnostics', []),
+                        'notes': ('sequential parts' if any(x.get('part', 0) for x in parsed_lessons)
+                                  else 'multiple teachers' if len(parsed_lessons) > 1 else ''),
                     })
 
         return output

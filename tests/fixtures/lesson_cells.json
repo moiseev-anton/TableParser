@@ -1,0 +1,265 @@
+[
+  {
+    "id": "ordinary",
+    "raw_cell": "История Конобиевская М.И. (1303)",
+    "expected": [
+      {
+        "subject": "История",
+        "teacher": "Конобиевская М.И.",
+        "classroom": "1303",
+        "subgroup": "0",
+        "part": "0"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-05-21_01-50.csv",
+      "record_numbers": [
+        1
+      ],
+      "sheet_name": "1 курс",
+      "date": "2026-05-21",
+      "lesson_number": "1",
+      "group": "11 ДЗ"
+    },
+    "basis": "Archive output; structure checked against raw text and confirmed part/subgroup semantics.",
+    "expected_annotation_kinds": []
+  },
+  {
+    "id": "ux_ui",
+    "raw_cell": "Основные принципы UX/UI для фронтенд-разработки. Шкондина Д.А. (3205)",
+    "expected": [
+      {
+        "subject": "Основные принципы UX/UI для фронтенд-разработки.",
+        "teacher": "Шкондина Д.А.",
+        "classroom": "3205",
+        "subgroup": "0",
+        "part": "0"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-05-24_11-41.csv",
+      "record_numbers": [
+        965
+      ],
+      "sheet_name": "до хаб",
+      "date": "2026-05-25",
+      "lesson_number": "5",
+      "group": "13 ИСИП-ДОП"
+    },
+    "basis": "Keep source punctuation; archive omitted final subject dot. Canonical naming is a separate step.",
+    "expected_annotation_kinds": []
+  },
+  {
+    "id": "sequential",
+    "raw_cell": "ОУД. Математика (1ч) Солопова В.Ю. (2406) / Психология общения (1ч) Потемкина Т.И. (2215)",
+    "expected": [
+      {
+        "subject": "ОУД. Математика",
+        "teacher": "Солопова В.Ю.",
+        "classroom": "2406",
+        "subgroup": "0",
+        "part": "1"
+      },
+      {
+        "subject": "Психология общения",
+        "teacher": "Потемкина Т.И.",
+        "classroom": "2215",
+        "subgroup": "0",
+        "part": "2"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-05-31_23-10.csv",
+      "record_numbers": [
+        344,
+        345
+      ],
+      "sheet_name": "2 курс",
+      "date": "2026-06-03",
+      "lesson_number": "3",
+      "group": "22 ТЭО"
+    },
+    "basis": "Archive output; structure checked against raw text and confirmed part/subgroup semantics.",
+    "expected_annotation_kinds": []
+  },
+  {
+    "id": "single_hour",
+    "raw_cell": "Психология общения (1ч) Потемкина Т.И. (2215)",
+    "expected": [
+      {
+        "subject": "Психология общения",
+        "teacher": "Потемкина Т.И.",
+        "classroom": "2215",
+        "subgroup": "0",
+        "part": "1"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-06-09_22-02.csv",
+      "record_numbers": [
+        357
+      ],
+      "sheet_name": "2 курс",
+      "date": "2026-06-09",
+      "lesson_number": "4",
+      "group": "22 ТЭО"
+    },
+    "basis": "Archive output; structure checked against raw text and confirmed part/subgroup semantics.",
+    "expected_annotation_kinds": []
+  },
+  {
+    "id": "mixed_first",
+    "raw_cell": "Иностранный язык в профессиональной деятельности (1ч) Михайлова Л.Д. (3208) / Лебеденко А.В. (3208) /Физическая культура (1ч) Пыхтина Н.Н. (УСК)",
+    "expected": [
+      {
+        "subject": "Иностранный язык в профессиональной деятельности",
+        "teacher": "Лебеденко А.В.",
+        "classroom": "3208",
+        "subgroup": "2",
+        "part": "1"
+      },
+      {
+        "subject": "Иностранный язык в профессиональной деятельности",
+        "teacher": "Михайлова Л.Д.",
+        "classroom": "3208",
+        "subgroup": "1",
+        "part": "1"
+      },
+      {
+        "subject": "Физическая культура",
+        "teacher": "Пыхтина Н.Н.",
+        "classroom": "УСК",
+        "subgroup": "0",
+        "part": "2"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-06-15_23-57.csv",
+      "record_numbers": [
+        288,
+        289,
+        290
+      ],
+      "sheet_name": "3 курс",
+      "date": "2026-06-19",
+      "lesson_number": "4",
+      "group": "31 АДТ"
+    },
+    "basis": "Archive output; structure checked against raw text and confirmed part/subgroup semantics.",
+    "expected_annotation_kinds": []
+  },
+  {
+    "id": "mixed_second",
+    "raw_cell": "Литература (СР 1ч) Шевченко Е.И. / Инострaнный язык (СР 1ч) Сердюкова Н.А. / Францева Е.В.",
+    "expected": [
+      {
+        "subject": "Иностранный язык",
+        "teacher": "Сердюкова Н.А.",
+        "classroom": "",
+        "subgroup": "1",
+        "part": "2"
+      },
+      {
+        "subject": "Иностранный язык",
+        "teacher": "Францева Е.В.",
+        "classroom": "",
+        "subgroup": "2",
+        "part": "2"
+      },
+      {
+        "subject": "Литература",
+        "teacher": "Шевченко Е.И.",
+        "classroom": "",
+        "subgroup": "0",
+        "part": "1"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-06-22_17-27.csv",
+      "record_numbers": [
+        225,
+        226,
+        227
+      ],
+      "sheet_name": "1 курс",
+      "date": "2026-06-26",
+      "lesson_number": "3",
+      "group": "11 ДЗ"
+    },
+    "basis": "Archive output; structure checked against raw text and confirmed part/subgroup semantics.",
+    "expected_annotation_kinds": [
+      "self_study",
+      "self_study",
+      "self_study"
+    ]
+  },
+  {
+    "id": "inherited_hour",
+    "raw_cell": "МДК.01.01 Технология монтажа и обслуживания средств систем радиосвязи (Самостоятельная работа) Гордиенко С.В. (1ч) / Сергеев П.Е. (1ч)",
+    "expected": [
+      {
+        "subject": "МДК.01.01 Технология монтажа и обслуживания средств систем радиосвязи",
+        "teacher": "Гордиенко С.В.",
+        "classroom": "",
+        "subgroup": "0",
+        "part": "1"
+      },
+      {
+        "subject": "МДК.01.01 Технология монтажа и обслуживания средств систем радиосвязи",
+        "teacher": "Сергеев П.Е.",
+        "classroom": "",
+        "subgroup": "0",
+        "part": "2"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-06-22_17-27.csv",
+      "record_numbers": [
+        777,
+        778
+      ],
+      "sheet_name": "3 курс",
+      "date": "2026-06-27",
+      "lesson_number": "3",
+      "group": "31 ТРС"
+    },
+    "basis": "Archive output; structure checked against raw text and confirmed part/subgroup semantics.",
+    "expected_annotation_kinds": [
+      "self_study",
+      "self_study"
+    ]
+  },
+  {
+    "id": "room_before_subgroup",
+    "raw_cell": "Электрические машины и электропривод Погребняков А.Г. (2005) (1п) / Духанина У.Н. (2п) (2305)",
+    "expected": [
+      {
+        "subject": "Электрические машины и электропривод",
+        "teacher": "Духанина У.Н.",
+        "classroom": "2305",
+        "subgroup": "2",
+        "part": "0"
+      },
+      {
+        "subject": "Электрические машины и электропривод",
+        "teacher": "Погребняков А.Г.",
+        "classroom": "2005",
+        "subgroup": "1",
+        "part": "0"
+      }
+    ],
+    "source": {
+      "file": "schedule_from_google_2026-05-24_11-41.csv",
+      "record_numbers": [
+        348,
+        349
+      ],
+      "sheet_name": "2 курс",
+      "date": "2026-05-26",
+      "lesson_number": "2",
+      "group": "21 ТЭО"
+    },
+    "basis": "Expected classroom 2005 is explicit in raw text; archive omitted it. This is not a user-reviewed label.",
+    "expected_annotation_kinds": []
+  }
+]

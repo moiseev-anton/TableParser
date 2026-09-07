@@ -1,7 +1,7 @@
 def check_for_duplicates(lessons: list[dict]) -> None:
     """
     Проверяет наличие дубликатов по комбинации:
-    group + subgroup + date + lesson_number
+    group + subgroup + date + lesson_number + part
 
     Выводит предупреждения в консоль, но не удаляет дубликаты.
     """
@@ -16,7 +16,8 @@ def check_for_duplicates(lessons: list[dict]) -> None:
             lesson["group"],
             lesson["subgroup"],
             lesson["date"],
-            lesson["lesson_number"]
+            lesson["lesson_number"],
+            lesson.get("part", 0),
         )
 
         if key in seen:
