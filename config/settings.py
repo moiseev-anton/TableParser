@@ -17,6 +17,9 @@ class Settings:
         # Пути к данным
         self.BASE_DIR = Path(__file__).parent.parent.resolve()
         self.DATA_DIR = self.BASE_DIR / "data"
+        self.KNOWLEDGE_DB = self.DATA_DIR / "knowledge.sqlite3"
+        self.TEACHER_MODEL_POINTER = self.DATA_DIR / 'ml' / 'active.json'
+        self.CATALOG_MAX_AGE_HOURS = 24
         self.RAW_SHEETS_DIR = self.DATA_DIR / "raw_sheets"
         self.HASH_STATE_FILE = self.DATA_DIR / "google_raw_sheets_hash.json"
 
@@ -27,11 +30,10 @@ class Settings:
 
         # Список листов
         self.SHEETS = [
-            {"name": "1 курс", "gid": 1292802479},
-            {"name": "2 курс", "gid": 429948319},
-            {"name": "3 курс", "gid": 637517473},
-            {"name": "4-5 курс", "gid": 1161741316},
-            {"name": "ДО ХАБ", "gid": 1612878444},
+            {"name": "1 курс", "gid": 0},
+            {"name": "2 курс", "gid": 497873481},
+            {"name": "3 курс", "gid": 1410450966},
+            {"name": "4-5 курс", "gid": 355201705},
         ]
 
         # Создаём директории при инициализации
