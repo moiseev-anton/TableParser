@@ -7,6 +7,9 @@ __pycache__/
 pip-log.txt
 pip-delete-this-directory.txt
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
 .coverage
 coverage.xml
 *.egg-info/
@@ -22,6 +25,8 @@ build/
 venv/
 env/
 .env
+.env.*
+!.env.example
 .venv/
 ENV/
 
@@ -55,7 +60,21 @@ out/
 
 # Данные и кэш проекта
 data/
-!data/.gitkeep   # если хочешь оставить пустую папку в git
+
+# Local databases and their journal files
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite3-journal
+*.sqlite-wal
+*.sqlite3-wal
+*.sqlite-shm
+*.sqlite3-shm
+
+# Serialized trained models (JSON fixtures and source configuration stay visible)
+*.joblib
+*.pkl
+*.pickle
 
 # macOS
 .DS_Store
