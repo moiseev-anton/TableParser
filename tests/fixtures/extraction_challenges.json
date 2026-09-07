@@ -1,0 +1,8 @@
+[
+  {"raw":"Математика иванов И.И. (1207)","expected":[{"subject":"Математика","teacher":"Иванов И.И.","classroom":"1207","part":0,"subgroup":0}]},
+  {"raw":"Тестирование ИС","expected":[{"subject":"Тестирование ИС","teacher":null,"classroom":null,"part":0,"subgroup":0}]},
+  {"raw":"Математика Иванов И.И. (1207","expected":[{"subject":"Математика","teacher":"Иванов И.И.","classroom":"1207","part":0,"subgroup":0}]},
+  {"raw":"Математика Иванов И.И. (1207) (Самостоятельная работа)","expected":[{"subject":"Математика","teacher":"Иванов И.И.","classroom":"1207","part":0,"subgroup":0}],"annotation_kinds":["self_study"]},
+  {"raw":"Математика (СР 1ч) Иванов И.И. (1207)","expected":[{"subject":"Математика","teacher":"Иванов И.И.","classroom":"1207","part":1,"subgroup":0}],"annotation_kinds":["self_study"]},
+  {"raw":"Математика Иванов И.И. (1207) (2п)","expected":[{"subject":"Математика","teacher":"Иванов И.И.","classroom":"1207","part":0,"subgroup":2}]}
+]
