@@ -22,7 +22,7 @@ class KnowledgeStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1, 2):
+            if version not in (0, 1, 2, 3):
                 raise ValueError(f"Unsupported knowledge database version: {version}")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS catalog_snapshots (
@@ -70,7 +70,14 @@ class KnowledgeStore:
                     correction_id INTEGER PRIMARY KEY REFERENCES confirmed_corrections(id),
                     reviewer TEXT NOT NULL, reason TEXT NOT NULL, revoked_at TEXT NOT NULL
                 );
-                PRAGMA user_version = 2;
+                CREATE TABLE IF NOT EXISTS catalog_exclusion_events (
+                    id INTEGER PRIMARY KEY, source TEXT NOT NULL, resource TEXT NOT NULL,
+                    entity_id INTEGER NOT NULL, excluded INTEGER NOT NULL CHECK(excluded IN (0,1)),
+                    reviewer TEXT NOT NULL, reason TEXT NOT NULL, recorded_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS catalog_exclusion_lookup
+                    ON catalog_exclusion_events(source, resource, entity_id, id);
+                PRAGMA user_version = 3;
             """)
 
     @contextmanager
@@ -104,6 +111,55 @@ class KnowledgeStore:
         with self.connect() as db:
             db.execute("INSERT INTO sync_failures(source, resource, attempted_at, error_type) VALUES(?,?,?,?)",
                        (source, resource, utc_now(), type(error).__name__))
+
+    def load_accumulated_catalog(self, source, resource):
+        """Latest value per API ID across snapshots; absence is not deletion."""
+        with self.connect() as db:
+            rows = db.execute('SELECT * FROM catalog_snapshots WHERE source=? AND resource=? ORDER BY id',
+                              (source, resource)).fetchall()
+        if not rows:
+            return None
+        items, provenance = {}, {}
+        for row in rows:
+            for item in json.loads(row['payload']):
+                key = item['id']
+                if key not in provenance:
+                    provenance[key] = dict(first_snapshot_id=row['id'], first_seen=row['fetched_at'])
+                items[key] = item
+                provenance[key].update(last_snapshot_id=row['id'], last_seen=row['fetched_at'])
+        latest = rows[-1]
+        present = {item['id'] for item in json.loads(latest['payload'])}
+        for key, info in provenance.items():
+            info['present_in_latest'] = key in present
+        return dict(id=latest['id'], fetched_at=latest['fetched_at'], items=list(items.values()),
+                    provenance=provenance)
+
+    def catalog_exclusions(self, source, resource):
+        with self.connect() as db:
+            rows = db.execute('SELECT * FROM catalog_exclusion_events WHERE source=? AND resource=? ORDER BY id',
+                              (source.rstrip('/'), resource)).fetchall()
+        latest = {row['entity_id']: dict(row) for row in rows}
+        return {key: row for key, row in latest.items() if row['excluded']}
+
+    def set_catalog_excluded(self, source, resource, entity_id, excluded, reviewer, reason):
+        source = source.rstrip('/')
+        if (not source or resource not in ('teachers', 'classrooms') or type(entity_id) is not int
+                or type(excluded) is not bool or not isinstance(reviewer, str) or not reviewer.strip()
+                or not isinstance(reason, str) or not reason.strip()):
+            raise ValueError('Source, supported resource, integer ID, reviewer and reason required')
+        snapshot = self.load_accumulated_catalog(source, resource)
+        if not snapshot or not any(row['id'] == entity_id for row in snapshot['items']):
+            raise ValueError('Entity ID was never observed in this source/resource')
+        with self.connect() as db:
+            db.execute('INSERT INTO catalog_exclusion_events '
+                       '(source,resource,entity_id,excluded,reviewer,reason,recorded_at) VALUES(?,?,?,?,?,?,?)',
+                       (source, resource, entity_id, int(excluded), reviewer.strip(), reason.strip(), utc_now()))
+
+    def catalog_exclusion_history(self, source, resource):
+        with self.connect() as db:
+            return [dict(row) for row in db.execute(
+                'SELECT * FROM catalog_exclusion_events WHERE source=? AND resource=? ORDER BY id',
+                (source.rstrip('/'), resource))]
 
     def import_archive_file(self, path):
         import csv
@@ -153,7 +209,7 @@ class KnowledgeStore:
                     db.execute("INSERT OR IGNORE INTO aliases VALUES(?,?,?,?)",
                                (kind, str(spelling), str(target), source))
 
-    def confirm(self, raw_cell, context, lessons, reviewer, evidence):
+    def confirm(self, raw_cell, context, lessons, reviewer, evidence, _db=None):
         """Explicit confirmation only. Annotation extraction is not inferred here.
 
         Each lesson may contain annotations=[{kind, text, raw}], and diagnostics
@@ -192,6 +248,11 @@ class KnowledgeStore:
                 raise ValueError("Invalid annotations")
         # Output order does not create a false conflict; duplicates are retained.
         output = encode(sorted(lessons, key=encode))
+        if _db is not None:
+            _db.execute('INSERT OR IGNORE INTO confirmed_corrections '
+                        '(raw_cell,context,output,reviewer,evidence,confirmed_at) VALUES(?,?,?,?,?,?)',
+                        (raw_cell, encode(context), output, reviewer, evidence, utc_now()))
+            return
         with self.connect() as db:
             db.execute("""INSERT OR IGNORE INTO confirmed_corrections
                 (raw_cell,context,output,reviewer,evidence,confirmed_at) VALUES(?,?,?,?,?,?)""",

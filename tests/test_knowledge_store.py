@@ -30,7 +30,7 @@ class KnowledgeTests(unittest.TestCase):
         loaded = ClassroomRepository(store=self.store, source="api/")
         self.assertTrue(loaded.load_local())
         self.assertTrue(loaded.is_exists("200"))
-        self.assertFalse(loaded.is_exists("100"))
+        self.assertTrue(loaded.is_exists("100"))  # Absent from latest API response, retained in history.
         self.assertIsNotNone(loaded.cached_at)
         self.assertEqual(self.store.stats()["catalog_snapshots"], 2)
         self.assertFalse(ClassroomRepository(store=self.store, source="another-api").load_local())

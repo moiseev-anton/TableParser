@@ -51,6 +51,15 @@ def main():
     revoke.add_argument('id', type=int)
     revoke.add_argument('--reviewer', required=True)
     revoke.add_argument('--reason', required=True)
+    for name in ('catalog-exclude', 'catalog-restore', 'catalog-exclusions', 'catalog-show'):
+        command = sub.add_parser(name, help='Explicit local catalog exclusion, restoration or history')
+        command.add_argument('--source', default=settings.API_BASE_URL)
+        command.add_argument('--resource', choices=('teachers', 'classrooms'), required=True)
+        if name != 'catalog-exclusions':
+            command.add_argument('--id', type=int, required=True)
+        if name in ('catalog-exclude', 'catalog-restore'):
+            command.add_argument('--reviewer', required=True)
+            command.add_argument('--reason', required=True)
     args = cli.parse_args()
     store = KnowledgeStore(args.db)
     if args.command == "import-archive":
@@ -78,6 +87,21 @@ def main():
     elif args.command == 'revoke':
         store.revoke(args.id, args.reviewer, args.reason)
         print('Confirmation revoked; history retained')
+    elif args.command in ('catalog-exclude', 'catalog-restore', 'catalog-exclusions', 'catalog-show'):
+        if not args.source:
+            cli.error('API source is not configured; specify --source')
+        if args.command == 'catalog-show':
+            snapshot = store.load_accumulated_catalog(args.source.rstrip('/'), args.resource)
+            entries = [r for r in snapshot['items'] if r['id'] == args.id] if snapshot else []
+            print(json.dumps(dict(entries=entries,
+                provenance=snapshot['provenance'].get(args.id) if snapshot else None,
+                exclusion=store.catalog_exclusions(args.source, args.resource).get(args.id)), ensure_ascii=False, indent=2))
+            return
+        if args.command in ('catalog-exclude', 'catalog-restore'):
+            store.set_catalog_excluded(args.source, args.resource, args.id,
+                args.command == 'catalog-exclude', args.reviewer, args.reason)
+        print(json.dumps(dict(active=store.catalog_exclusions(args.source, args.resource),
+            history=store.catalog_exclusion_history(args.source, args.resource)), ensure_ascii=False, indent=2))
     print(json.dumps(store.stats(), ensure_ascii=False, indent=2))
 
 
