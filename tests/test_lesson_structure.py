@@ -44,16 +44,17 @@ class LessonStructureTests(unittest.TestCase):
         rows = parsers.parse_lesson_cell(
             "Физика Иванов И.И. (2005) / История Петров П.П. (2305) / Сидоров С.С. (2306)")
         self.assertEqual([r["subject"] for r in rows], ["Физика", "История", "История"])
-        self.assertEqual([r["subgroup"] for r in rows], [1, 2, 3])
+        self.assertEqual([r["subgroup"] for r in rows], [0, 1, 2])
+        self.assertEqual([r["part"] for r in rows], [1, 2, 2])
 
-    def test_consultation_duration_is_not_a_part_marker(self):
+    def test_one_hour_consultations_are_sequential_parts(self):
         rows = parsers.parse_lesson_cell(
             "Диплом (Консультация 1ч.) Иванов И.И. / Диплом (Консультация 1ч.) Петров П.П.")
-        self.assertEqual([r["part"] for r in rows], [0, 0])
-        self.assertEqual([r["subgroup"] for r in rows], [1, 2])
+        self.assertEqual([r["part"] for r in rows], [1, 2])
+        self.assertEqual([r["subgroup"] for r in rows], [0, 0])
         self.assertEqual(rows[0]["subject"], "Диплом")
         self.assertEqual(rows[0]['annotations'][0]['duration_hours'], 1)
-        self.assertIn('annotation_duration_needs_review', rows[0]['diagnostics'])
+        self.assertNotIn('annotation_duration_needs_review', rows[0]['diagnostics'])
 
     def test_subject_punctuation_is_preserved(self):
         row = parsers.parse_lesson_cell("Основы управления проектами. Иванов И.И. (100)")[0]

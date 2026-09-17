@@ -5,7 +5,7 @@ from typing import Optional
 
 from config.loader import load_yaml
 from config.settings import settings
-from lesson_annotations import extract_annotations, extract_unbracketed_classroom, mask_annotation_candidates
+from lesson_annotations import extract_annotations, extract_unbracketed_classroom, mask_annotation_candidates, subject_key
 
 
 _raw_swaps = load_yaml(settings.SWAPS_FILE, default={})
@@ -29,6 +29,29 @@ HOUR_RE = re.compile(
     r'\(\s*(?:(СР|Самостоятельная\s+работа)\s+)?1\s*ч\.?\s*\)',
     re.IGNORECASE,
 )
+NAME_WITH_INITIALS = re.compile(
+    r'(?:(?<!\w)[А-ЯЁа-яё][а-яё\-]+|(?<=[а-яё])[А-ЯЁ][а-яё\-]+)'
+    r'[.\s]+[А-ЯЁа-яё]\.\s*(?:[А-ЯЁа-яё]\.?)?(?!\w)'
+)
+
+
+def extract_teacher(content, known_subjects):
+    """Require dotted initials for a full name; abbreviations like БД are not initials."""
+    content = content.strip()
+    known = {subject_key(value).rstrip('.') for value in known_subjects}
+    if subject_key(content).rstrip('.') in known:
+        return content, None
+    bracket = re.search(r'\(([^()]*)\)\s*$', content)
+    if bracket and NAME_WITH_INITIALS.fullmatch(bracket[1].strip()):
+        return content[:bracket.start()].strip(), normalize_teacher(bracket[1].strip())
+    matches = list(NAME_WITH_INITIALS.finditer(content))
+    if matches and not content[matches[-1].end():].strip():
+        match = matches[-1]
+        return content[:match.start()].strip(), normalize_teacher(match[0])
+    surname = re.search(r'(?<!\w)([А-ЯЁ][а-яё\-]+)\s*$', content)
+    if surname:
+        return content[:surname.start()].strip(), normalize_teacher(surname[1])
+    return content, None
 
 
 def split_lesson_parts(raw: str, protected_subjects=()) -> list[str]:
@@ -104,7 +127,7 @@ def normalize_teacher(raw: str) -> str | None:
     text = re.sub(r'([А-ЯЁ][а-яё\-]+)\.([А-ЯЁ])', r'\1 \2.', text)
 
     # фамилия + хвост
-    match = re.match(r'([А-ЯA-Z][а-яa-z\-]+)\s*(.*)', text)
+    match = re.match(r'([А-Яа-яA-Za-z][а-яa-z\-]+)\s*(.*)', text)
     if not match:
         return None
 
@@ -143,8 +166,7 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
 
     # Fallback: если нет /, но два преподавателя — разбиваем по второй фамилии
     if len(sub_parts) == 1:
-        teacher_matches = list(re.finditer(r'[А-ЯЁ][а-яё\-]+\s+[А-ЯЁ]\.?\s?[А-ЯЁ]?\.?',
-                                           mask_annotation_candidates(sub_parts[0])))
+        teacher_matches = list(NAME_WITH_INITIALS.finditer(mask_annotation_candidates(sub_parts[0])))
 
         valid_matches = [
             m for m in teacher_matches
@@ -167,10 +189,11 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
         sub_match = SUBGROUP_RE.search(part)
         explicit_sub = int(sub_match.group(1)) if sub_match else None
         content, annotations, diagnostics = extract_annotations(part, known_subjects=known_subjects)
-        self_study_hour = any(a['kind'] == 'self_study' and a.get('duration_hours') == 1 for a in annotations)
-        if HOUR_RE.search(part) or self_study_hour:
+        one_hour = any(a.get('duration_hours') == 1 for a in annotations)
+        has_hour = bool(HOUR_RE.search(part)) or one_hour
+        if has_hour:
             time_part += 1
-        if any(a.get('duration_hours') for a in annotations if a['kind'] != 'self_study'):
+        if any(a.get('duration_hours') and a['duration_hours'] != 1 for a in annotations):
             diagnostics.append('annotation_duration_needs_review')
         # Remove structural markers before looking for a trailing classroom.
         content = HOUR_RE.sub(' ', content)
@@ -191,7 +214,8 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
 
                 is_subgroup = re.fullmatch(r'\dп?', inside_lower) is not None
 
-                if not any(k in inside_lower for k in CLASSROOM_EXCLUDE) and not is_subgroup:
+                if (not any(k in inside_lower for k in CLASSROOM_EXCLUDE) and not is_subgroup
+                        and not NAME_WITH_INITIALS.fullmatch(inside.strip())):
                     # Убираем приставку "ауд.", "ауд", "ауд " и т.п.
                     cleaned_inside = re.sub(r'^(ауд\.?|ауд)\s*', '', inside, flags=re.IGNORECASE)
                     cleaned_inside = cleaned_inside.strip(CLASSROOM_STIP_CHARS)
@@ -202,8 +226,6 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
         if classroom is None:
             content, classroom, room_diagnostics = extract_unbracketed_classroom(content, known_classrooms)
             diagnostics.extend(room_diagnostics)
-        if '(' in content or ')' in content:
-            diagnostics.append('unresolved_parenthesis')
 
         # ────────────────────────────────────────────────
         # Удаляем все (1п), (2п) и т.п. из оставшегося content
@@ -211,17 +233,9 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
 
         # ────────────────────────────────────────────────
         # Учитель — последняя фамилия + инициалы
-        teacher_match = re.search(
-            r'([А-ЯЁ][а-яё\-]+(?:[.\s]*[А-ЯЁа-яё]\.?\s?[А-ЯЁа-яё]?\.?)?)\s*$',
-            content.strip()
-        )
-        if teacher_match:
-            raw_teacher = teacher_match.group(1).strip()
-            subject_part = content[:teacher_match.start()].strip()
-            teacher = normalize_teacher(raw_teacher)  # твоя функция нормализации
-        else:
-            subject_part = content.strip()
-            teacher = None
+        subject_part, teacher = extract_teacher(content, known_subjects)
+        if '(' in subject_part or ')' in subject_part:
+            diagnostics.append('unresolved_parenthesis')
 
         # Чистка subject
         subject_part = re.sub(r'\s+', ' ', subject_part).strip()
@@ -230,6 +244,16 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
 
         # Inherit only when a continuation does not name its own subject.
         if subject_part:
+            normalized_subject = SUBJECTS_SWAPS.get(subject_part, subject_part)
+            previous_subject = SUBJECTS_SWAPS.get(main_subject, main_subject) if main_subject else None
+            if (previous_subject and subject_key(normalized_subject).rstrip('.') != subject_key(previous_subject).rstrip('.')
+                    and not has_hour):
+                # Different explicitly named subjects are sequential, never simultaneous subgroups.
+                if time_part == 0:
+                    for previous in parsed:
+                        previous['part'] = 1
+                    time_part = 1
+                time_part += 1
             main_subject = subject_part
             main_annotations = annotations
         elif not annotations:
@@ -251,6 +275,19 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
             'annotations': annotations,
             'diagnostics': list(dict.fromkeys(diagnostics)),
         })
+
+    # A leading teacher-only segment can inherit one unambiguous following subject.
+    following = {p['subject'] for p in parsed if p['subject']}
+    if len(following) == 1:
+        for row in parsed:
+            if not row['subject']:
+                row['subject'] = next(iter(following))
+                row['diagnostics'].append('subject_inferred_from_following_segment')
+
+    # Once a timed part appears, earlier unmarked segments are the preceding part.
+    if any(p['part'] == 0 for p in parsed) and any(p['part'] for p in parsed):
+        for row in parsed:
+            row['part'] += 1
 
     # Unmarked continuations within a time part are simultaneous subgroups.
     for part_number in dict.fromkeys(p['part'] for p in parsed):

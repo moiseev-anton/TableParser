@@ -1,6 +1,6 @@
 import unittest
 
-from extraction_dataset import align, split_for
+from extraction_dataset import align, split_for, dataset_split
 
 
 class ExtractionDatasetTests(unittest.TestCase):
@@ -44,6 +44,10 @@ class ExtractionDatasetTests(unittest.TestCase):
 
     def test_split_is_deterministic_for_identical_raw(self):
         self.assertEqual(split_for('Одинаковая строка'), split_for('Одинаковая строка'))
+
+    def test_reported_cases_and_all_their_raw_duplicates_are_development_only(self):
+        self.assertEqual(dataset_split('Сложная строка', {'Сложная строка'}), 'dev')
+        self.assertEqual(dataset_split('Другая строка', {'Сложная строка'}), split_for('Другая строка'))
 
 
 if __name__ == '__main__':

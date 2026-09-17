@@ -94,14 +94,15 @@ class AnnotationTests(unittest.TestCase):
         self.assertEqual(row['classroom'], '100')
         self.assertEqual([a['kind'] for a in row['annotations']], ['consultation', 'exam'])
 
-    def test_csv_json_roundtrip_and_legacy_column_positions(self):
+    def test_csv_json_roundtrip_and_annotation_column_positions(self):
         raw = 'Физика (СР 1ч) Иванов И.И. (100)'
         lessons = Sheet('1 курс', [[], ['', '', 'А'], ['21.05', '1', raw]]).lessons
         stream = io.StringIO()
         write_schedule(stream, lessons)
         stream.seek(0)
         row, = list(csv.DictReader(stream))
-        self.assertEqual(FIELDNAMES[10:13], ['notes', 'teacher_known', 'classroom_known'])
+        self.assertEqual(FIELDNAMES[3:6], ['subject', 'annotation', 'teacher'])
+        self.assertEqual(FIELDNAMES[11:14], ['notes', 'teacher_known', 'classroom_known'])
         self.assertEqual(json.loads(row['annotations']), lessons[0]['annotations'])
         self.assertEqual(json.loads(row['diagnostics']), lessons[0]['diagnostics'])
         self.assertEqual(row['raw_cell'], raw)

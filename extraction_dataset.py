@@ -20,6 +20,11 @@ def split_for(raw):
     return 'test' if bucket == 0 else 'dev' if bucket == 1 else 'train'
 
 
+def dataset_split(raw, reported_raw):
+    # User-described difficult cases are known development material, never a blind test.
+    return 'dev' if raw in reported_raw else split_for(raw)
+
+
 def occurrences(raw, value):
     if not value:
         return []
@@ -77,6 +82,9 @@ def align(raw, lessons, swaps):
 
 def main():
     swaps = load_yaml(settings.SWAPS_FILE, default={})
+    reported_path = settings.BASE_DIR / 'tests/fixtures/reported_lesson_cases.json'
+    reported_cases = json.loads(reported_path.read_text(encoding='utf-8')) if reported_path.exists() else []
+    reported_raw = {case['raw_cell'] for case in reported_cases}
     variants, digests, excluded = {}, {}, []
     paths = sorted((settings.DATA_DIR / 'archive').glob('schedule_from_google_*.csv'))
     paths += sorted(settings.DATA_DIR.glob('schedule_from_google_*.csv'))
@@ -119,6 +127,18 @@ def main():
         variants[row['raw_cell'], encode(lessons), f"confirmation:{row['id']}"] = {
             'raw_cell': row['raw_cell'], 'lessons': lessons, 'output_status': 'confirmed_output',
             'sources': [{'correction_id': row['id'], 'context': json.loads(row['context'])}]}
+    for case in reported_cases:
+        _, extracted_notes, _ = extract_annotations(case['raw_cell'])
+        lessons = []
+        for lesson, kinds in zip(case['expected'], case['annotation_kinds']):
+            notes = [dict(next(note for note in extracted_notes if note['kind'] == kind)) for kind in kinds]
+            lessons.append(dict(lesson, annotations=notes))
+        variants[case['raw_cell'], encode(lessons), 'reported:' + case['id']] = {
+            'raw_cell': case['raw_cell'], 'lessons': lessons, 'output_status': 'user_reported_output',
+            'sources': [{'file': str(reported_path), 'case_id': case['id'],
+                         'interpretation': case.get('interpretation'),
+                         'later_corrected_classroom': case.get('later_corrected_classroom'),
+                         'rejected_historical_guess': case.get('rejected_historical_guess')}]}
     raw_variants = defaultdict(set)
     for row in variants.values():
         raw_variants[row['raw_cell']].add(encode(row['lessons']))
@@ -126,7 +146,7 @@ def main():
     for key, row in variants.items():
         spans, unresolved = align(row['raw_cell'], row['lessons'], swaps)
         row.update(id=hashlib.sha256(encode(key).encode()).hexdigest()[:20], spans=spans, unresolved=unresolved,
-                   split=split_for(row['raw_cell']), span_status='weak_unreviewed',
+                   split=dataset_split(row['raw_cell'], reported_raw), span_status='weak_unreviewed',
                    multiple_output_variants=len(raw_variants[row['raw_cell']]) > 1)
         # Full outputs are not character-boundary supervision, even when confirmed.
         row['weak_training_candidate'] = (len(row['lessons']) == 1 and not unresolved
@@ -145,6 +165,8 @@ def main():
     review = sorted(results, key=lambda r: (r['output_status'] != 'confirmed_output', not bool(r['unresolved']), r['id']))[:20]
     (output / 'span_review.json').write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding='utf-8')
     summary = {'counts': dict(counts), 'unique_raw': len(raw_variants), 'input_sha256': digests,
+               'reported_cases': len(reported_cases),
+               'reported_cases_sha256': hashlib.sha256(reported_path.read_bytes()).hexdigest() if reported_cases else None,
                'excluded_generated_files': excluded, 'code_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                'swaps_sha256': hashlib.sha256(settings.SWAPS_FILE.read_bytes()).hexdigest(),
                'limitations': ['No manually confirmed boundaries yet; these are weak labels, not ground truth.',

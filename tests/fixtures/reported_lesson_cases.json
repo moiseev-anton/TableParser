@@ -1,0 +1,493 @@
+[
+  {
+    "id": "subject_capitalized_word",
+    "raw_cell": "Основы безопасности и защиты Родины Беляева Г.В. (3105)",
+    "expected": [
+      {
+        "subject": "Основы безопасности и защиты Родины",
+        "teacher": "Беляева Г.В.",
+        "classroom": "3105",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "ux_ui",
+    "raw_cell": "Основные принципы UX/UI для фронтенд-разработки. Шкондина Д.А. (3305)",
+    "expected": [
+      {
+        "subject": "Основные принципы UX/UI для фронтенд-разработки.",
+        "teacher": "Шкондина Д.А.",
+        "classroom": "3305",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "subject_abbreviation",
+    "raw_cell": "Основы проектирования БД Дьякова А.К. (1406)",
+    "expected": [
+      {
+        "subject": "Основы проектирования БД",
+        "teacher": "Дьякова А.К.",
+        "classroom": "1406",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "consultation_hours",
+    "raw_cell": "Дипломное проектирование (Консультация 1ч.) Кафтан П.П. / Дипломное проектирование (Консультация 1ч.) Касторных Л.М.",
+    "expected": [
+      {
+        "subject": "Дипломное проектирование",
+        "teacher": "Кафтан П.П.",
+        "classroom": null,
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "Дипломное проектирование",
+        "teacher": "Касторных Л.М.",
+        "classroom": null,
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [
+        "consultation"
+      ],
+      [
+        "consultation"
+      ]
+    ],
+    "origin": "user_reported_historical_case",
+    "interpretation": "User suggested sequential hours; name identity not resolved here"
+  },
+  {
+    "id": "different_subjects_true",
+    "raw_cell": "Операционные системы и среды (1ч) Тимонова С.С. (2204) / Мaтематика (1ч) Глухова Л.А. (2212)",
+    "expected": [
+      {
+        "subject": "Операционные системы и среды",
+        "teacher": "Тимонова С.С.",
+        "classroom": "2204",
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "Математика",
+        "teacher": "Глухова Л.А.",
+        "classroom": "2212",
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [],
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "different_subjects_false",
+    "raw_cell": "Операционные системы и среды Тимонова С.С. (2204) / Мaтематика Глухова Л.А. (2212)",
+    "expected": [
+      {
+        "subject": "Операционные системы и среды",
+        "teacher": "Тимонова С.С.",
+        "classroom": "2204",
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "Математика",
+        "teacher": "Глухова Л.А.",
+        "classroom": "2212",
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [],
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "single_hour",
+    "raw_cell": "Психология общения (1ч) Потемкина Т.И. (2215)",
+    "expected": [
+      {
+        "subject": "Психология общения",
+        "teacher": "Потемкина Т.И.",
+        "classroom": "2215",
+        "part": 1,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "hours_before_teachers",
+    "raw_cell": "МДК.01.03 Технология монтажа и обслуживания средств систем вещания (Самостоятельная работа) (1ч) Литвишков Н.А. / (1ч) Гордиенко С.В.",
+    "expected": [
+      {
+        "subject": "МДК.01.03 Технология монтажа и обслуживания средств систем вещания",
+        "teacher": "Литвишков Н.А.",
+        "classroom": null,
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "МДК.01.03 Технология монтажа и обслуживания средств систем вещания",
+        "teacher": "Гордиенко С.В.",
+        "classroom": null,
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [
+        "self_study"
+      ],
+      [
+        "self_study"
+      ]
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "hours_after_teachers",
+    "raw_cell": "МДК.01.01 Технология монтажа и обслуживания средств систем радиосвязи (Самостоятельная работа) Гордиенко С.В. (1ч) / Сергеев П.Е. (1ч)",
+    "expected": [
+      {
+        "subject": "МДК.01.01 Технология монтажа и обслуживания средств систем радиосвязи",
+        "teacher": "Гордиенко С.В.",
+        "classroom": null,
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "МДК.01.01 Технология монтажа и обслуживания средств систем радиосвязи",
+        "teacher": "Сергеев П.Е.",
+        "classroom": null,
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [
+        "self_study"
+      ],
+      [
+        "self_study"
+      ]
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "unknown_room_must_not_be_guessed",
+    "raw_cell": "Коммуникативный практикум Савватеева Е.А. (241)",
+    "expected": [
+      {
+        "subject": "Коммуникативный практикум",
+        "teacher": "Савватеева Е.А.",
+        "classroom": "241",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case",
+    "later_corrected_classroom": "2415",
+    "rejected_historical_guess": "2410"
+  },
+  {
+    "id": "room_bare",
+    "raw_cell": "МДК.01.01 Средства оцифровки реальных объектов Шаталова Н.А. 2206",
+    "expected": [
+      {
+        "subject": "МДК.01.01 Средства оцифровки реальных объектов",
+        "teacher": "Шаталова Н.А.",
+        "classroom": "2206",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "room_open",
+    "raw_cell": "МДК.01.01 Средства оцифровки реальных объектов Шаталова Н.А. (2206",
+    "expected": [
+      {
+        "subject": "МДК.01.01 Средства оцифровки реальных объектов",
+        "teacher": "Шаталова Н.А.",
+        "classroom": "2206",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "room_close",
+    "raw_cell": "МДК.01.01 Средства оцифровки реальных объектов Шаталова Н.А. 2206)",
+    "expected": [
+      {
+        "subject": "МДК.01.01 Средства оцифровки реальных объектов",
+        "teacher": "Шаталова Н.А.",
+        "classroom": "2206",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "open_consultation",
+    "raw_cell": "МДК.08.01 Проектирование и разработка интерфейса пользователя (Консультация перед экзаменом Сорокин Д.Н. (3403)",
+    "expected": [
+      {
+        "subject": "МДК.08.01 Проектирование и разработка интерфейса пользователя",
+        "teacher": "Сорокин Д.Н.",
+        "classroom": "3403",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [
+        "consultation"
+      ]
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "open_consultation_subgroups",
+    "raw_cell": "Инженерная графика (Консультация перед экзаменом Кармолицкая Л.А. (2205) / Кривцова В.Н. (1401)",
+    "expected": [
+      {
+        "subject": "Инженерная графика",
+        "teacher": "Кармолицкая Л.А.",
+        "classroom": "2205",
+        "part": 0,
+        "subgroup": 1
+      },
+      {
+        "subject": "Инженерная графика",
+        "teacher": "Кривцова В.Н.",
+        "classroom": "1401",
+        "part": 0,
+        "subgroup": 2
+      }
+    ],
+    "annotation_kinds": [
+      [
+        "consultation"
+      ],
+      [
+        "consultation"
+      ]
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "parts_and_subgroups",
+    "raw_cell": "Иностранный язык в профессиональной деятельности (1ч) Михайлова Л.Д. (3208) / Лебеденко А.В. (3208) /Физическая культура (1ч) Пыхтина Н.Н. (УСК)",
+    "expected": [
+      {
+        "subject": "Иностранный язык в профессиональной деятельности",
+        "teacher": "Михайлова Л.Д.",
+        "classroom": "3208",
+        "part": 1,
+        "subgroup": 1
+      },
+      {
+        "subject": "Иностранный язык в профессиональной деятельности",
+        "teacher": "Лебеденко А.В.",
+        "classroom": "3208",
+        "part": 1,
+        "subgroup": 2
+      },
+      {
+        "subject": "Физическая культура",
+        "teacher": "Пыхтина Н.Н.",
+        "classroom": "УСК",
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [],
+      [],
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "parts_and_subgroups_self_study",
+    "raw_cell": "Литература (СР 1ч) Шевченко Е.И. / Инострaнный язык (СР 1ч) Сердюкова Н.А. / Францева Е.В.",
+    "expected": [
+      {
+        "subject": "Литература",
+        "teacher": "Шевченко Е.И.",
+        "classroom": null,
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "Иностранный язык",
+        "teacher": "Сердюкова Н.А.",
+        "classroom": null,
+        "part": 2,
+        "subgroup": 1
+      },
+      {
+        "subject": "Иностранный язык",
+        "teacher": "Францева Е.В.",
+        "classroom": null,
+        "part": 2,
+        "subgroup": 2
+      }
+    ],
+    "annotation_kinds": [
+      [
+        "self_study"
+      ],
+      [
+        "self_study"
+      ],
+      [
+        "self_study"
+      ]
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "annotation_after_teacher",
+    "raw_cell": "МДК.01.02 Ведение технологических процессов в тепловых двигателях Ткачев П.М. / МДК.01.01 Эксплуат., расчет и выбор теплотехн. оборуд. и систем тепло- и топливоснабжения Завьялова В.Н. (Комплексный экзамен) (2403)",
+    "expected": [
+      {
+        "subject": "МДК.01.02 Ведение технологических процессов в тепловых двигателях",
+        "teacher": "Ткачев П.М.",
+        "classroom": null,
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "МДК.01.01 Эксплуат., расчет и выбор теплотехн. оборуд. и систем тепло- и топливоснабжения",
+        "teacher": "Завьялова В.Н.",
+        "classroom": "2403",
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [],
+      [
+        "comprehensive_exam"
+      ]
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "parenthesized_teacher",
+    "raw_cell": "Литература (Грицышина Г.Ф.) (2316)",
+    "expected": [
+      {
+        "subject": "Литература",
+        "teacher": "Грицышина Г.Ф.",
+        "classroom": "2316",
+        "part": 0,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  },
+  {
+    "id": "leading_missing_subject",
+    "raw_cell": "Постникова А.А. (2009) / Иностранный язык Чмирева Т.В. (3209)",
+    "expected": [
+      {
+        "subject": "Иностранный язык",
+        "teacher": "Постникова А.А.",
+        "classroom": "2009",
+        "part": 0,
+        "subgroup": 1
+      },
+      {
+        "subject": "Иностранный язык",
+        "teacher": "Чмирева Т.В.",
+        "classroom": "3209",
+        "part": 0,
+        "subgroup": 2
+      }
+    ],
+    "annotation_kinds": [
+      [],
+      []
+    ],
+    "origin": "user_reported_historical_case",
+    "requires_review": "subject_inferred_from_following_segment"
+  },
+  {
+    "id": "different_subjects_no_hours",
+    "raw_cell": "История России Шаблицкая Д.В. / Основы предпринимательства Костина Н.А.",
+    "expected": [
+      {
+        "subject": "История России",
+        "teacher": "Шаблицкая Д.В.",
+        "classroom": null,
+        "part": 1,
+        "subgroup": 0
+      },
+      {
+        "subject": "Основы предпринимательства",
+        "teacher": "Костина Н.А.",
+        "classroom": null,
+        "part": 2,
+        "subgroup": 0
+      }
+    ],
+    "annotation_kinds": [
+      [],
+      []
+    ],
+    "origin": "user_reported_historical_case"
+  }
+]
