@@ -13,7 +13,7 @@ ALLOWED = {'missing_subject','missing_teacher','unknown_teacher','unknown_classr
 
 
 def load_predictor(config_path):
-    from prospective_extraction import digest
+    from file_utils import digest
     config=json.loads(Path(config_path).read_text(encoding='utf-8'))
     if not config.get('enabled'): return None, None
     path=(settings.BASE_DIR/config['model']).resolve()
@@ -25,7 +25,7 @@ def load_predictor(config_path):
         code=(settings.BASE_DIR/name).resolve()
         if not code.is_relative_to(settings.BASE_DIR) or digest(code)!=expected:
             raise ValueError('Extraction decoder checksum differs')
-    from prospective_review import predictor
+    from extraction_predictor import predictor
     return predictor(path),config['model_sha256']
 
 

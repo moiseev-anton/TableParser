@@ -7,9 +7,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from config.settings import settings
-from extraction_review import read_json
+from file_utils import read_json, digest
 from knowledge_store import KnowledgeStore, encode, utc_now
-from prospective_extraction import digest
 from review_queue import CONTEXT_FIELDS, item_id
 from schedule_csv import write_schedule, annotation_text
 
