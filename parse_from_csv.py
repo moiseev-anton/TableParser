@@ -16,6 +16,11 @@ from raw_loader import load_latest_raw_sheets
 from schedule_csv import write_schedule_file
 from review_queue import process_lessons, write_queue
 from teacher_advisor import attach_teacher_suggestions
+from csv_teacher_proposals import prefill_teacher_proposals
+from repeated_confirmations import prefill_repeated_confirmations
+from verified_warning_reuse import reuse as reuse_verified_warnings
+from verified_teacher_reuse import reuse as reuse_verified_teachers
+from csv_extraction_proposals import prefill as prefill_extraction_proposals
 
 
 def main_parse_raw():
@@ -50,7 +55,12 @@ def main_parse_raw():
 
     parser_lessons = all_lessons
     all_lessons, review_items = process_lessons(parser_lessons, ctx)
+    all_lessons, review_items = reuse_verified_teachers(all_lessons, review_items, ctx)
+    all_lessons, review_items = reuse_verified_warnings(all_lessons, review_items, ctx)
+    all_lessons = prefill_repeated_confirmations(all_lessons, review_items, ctx)
+    all_lessons = prefill_extraction_proposals(all_lessons, review_items, ctx)
     attach_teacher_suggestions(review_items, ctx)
+    all_lessons = prefill_teacher_proposals(all_lessons, review_items, ctx)
     check_for_duplicates(all_lessons)
 
     # 4–5. Проверяем по локальным справочникам; API обновляется отдельно.

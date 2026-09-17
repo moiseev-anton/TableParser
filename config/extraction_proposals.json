@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "model": "data/extraction_ml/markers_v4_02/model.joblib",
+  "model_sha256": "400e0be6671fc1239936a3ec3fb05de6337f5e898a5a7515c7026e2140a9d797",
+  "decoder_sha256": {
+    "extraction_ml.py": "deac3c8456ad59decd85b3593119c0accdab83f39f8520d2a7d8b804d8861e33",
+    "extraction_v2.py": "c4f3e9668b13edab7dec2cb87cf9453f66450ee8dc8c9871edd7cc3a615b4e6b",
+    "lesson_annotations.py": "9935c867f61b22b6e3df50c17442e13918401bd6b0207b55739ccbfad07a17a3"
+  }
+}
