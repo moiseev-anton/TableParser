@@ -108,3 +108,4 @@ google_raw_sheets_hash.json
 google_schedule_hash.json
 config/swaps.yaml
 config/excludes.yaml
+config/delivery.local.json
