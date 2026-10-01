@@ -115,14 +115,13 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_import_new_csv_preserves_structured_annotations(self):
         import json
-        from schedule_csv import write_schedule
+        from schedule_csv import write_schedule_file
         path = self.root / 'new.csv'
         row = dict(date='2026-09-01', lesson_number=1, group='А', sheet_name='1 курс',
                    raw_cell='Физика (СР)', subject='Физика', teacher=None, classroom=None,
                    part=0, subgroup=0, annotations=[dict(kind='self_study', text='Самостоятельная работа', raw='(СР)')],
                    diagnostics=[])
-        with path.open('w', encoding='utf-8-sig', newline='') as stream:
-            write_schedule(stream, [row])
+        write_schedule_file(path, [row])
         self.store.import_archive_file(path)
         with self.store.connect() as db:
             output = json.loads(db.execute('SELECT output FROM observations').fetchone()[0])

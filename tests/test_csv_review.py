@@ -1,4 +1,5 @@
 import csv
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,12 +12,46 @@ from types import SimpleNamespace
 
 
 class CSVReviewTests(unittest.TestCase):
+    def test_compact_export_preserves_notes_and_evidence_after_archiving(self):
+        notes = [dict(kind='consultation', text='Консультация', raw='(Консультация 1ч)', duration_hours=1)]
+        write_schedule_file(self.path, [dict(self.row, annotations=notes,
+            diagnostics=['teacher_vacancy'], extraction_model_sha256='model-hash')])
+        with self.path.open(encoding='utf-8-sig', newline='') as stream:
+            columns = csv.DictReader(stream).fieldnames
+        self.assertNotIn('annotations', columns)
+        self.assertNotIn('extraction_model_sha256', columns)
+        self.edit(review_action='confirm')
+        archive = self.root / 'archive'
+        archive.mkdir()
+        old = self.path
+        self.path = archive / old.name
+        old.rename(self.path)
+        Path(str(old) + '.review.json').rename(Path(str(self.path) + '.review.json'))
+        plans, warnings = inspect(self.path)
+        self.assertFalse(warnings)
+        self.assertFalse(plans[0]['changed'])
+        self.assertEqual(plans[0]['lessons'][0]['annotations'], notes)
+        self.assertEqual(plans[0]['lessons'][0]['diagnostics'], ['teacher_vacancy'])
+        self.assertEqual(plans[0]['extraction_proposals'][0]['extraction_model_sha256'], 'model-hash')
+        self.edit(annotation='Экзамен')
+        plans, _ = inspect(self.path)
+        self.assertEqual(plans[0]['lessons'][0]['annotations'][0]['kind'], 'exam')
+
+    def test_legacy_snapshot_is_supported(self):
+        sidecar = Path(str(self.path) + '.review.json')
+        saved = json.loads(sidecar.read_text(encoding='utf-8'))
+        saved['schema_version'] = 1
+        sidecar.write_text(json.dumps(saved), encoding='utf-8')
+        self.edit(review_action='confirm')
+        self.assertFalse(inspect(self.path)[0][0]['changed'])
+
     def test_history_evidence_comes_from_original_snapshot(self):
         row=dict(self.row,review_status='needs_review',suggested_teacher='Иванов И.И.',
                  teacher_history_policy='confirmed_history_v1',teacher_history_sha256='snapshot',
-                 teacher_history_confirmation_ids='[42]')
+                 teacher_history_confirmation_ids='[42]',classroom_proposal='{"original":"2C"}',
+                 subject_proposal='{"original":"Истoрия"}')
         write_schedule_file(self.path,[row])
-        self.edit(review_action='confirm',teacher_history_confirmation_ids='[999]')
+        self.edit(review_action='confirm',teacher_history_confirmation_ids='[999]',classroom_proposal='tampered')
         plans,warnings=inspect(self.path)
         self.assertFalse(warnings)
         evidence=plans[0]['teacher_proposals'][0]
@@ -27,6 +62,9 @@ class CSVReviewTests(unittest.TestCase):
             saved=db.execute('SELECT evidence FROM confirmed_corrections').fetchone()[0]
         self.assertIn('snapshot',saved)
         self.assertNotIn('999',saved)
+        self.assertIn('2C',saved)
+        self.assertNotIn('tampered',saved)
+        self.assertIn('Истoрия',saved)
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -44,6 +82,7 @@ class CSVReviewTests(unittest.TestCase):
             reader = csv.DictReader(f)
             columns, rows = reader.fieldnames, list(reader)
         rows[0].update(changes)
+        columns += [key for key in changes if key not in columns]
         with self.path.open('w', encoding='utf-8-sig', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=columns)
             writer.writeheader()

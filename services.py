@@ -15,10 +15,11 @@ class BaseService:
             lesson_copy = lesson.copy()
             value = lesson.get(key_field)
 
-            is_known = self.repo.is_exists(value) if value else False
+            has_value = value is not None and bool(str(value).strip())
+            is_known = self.repo.is_exists(value) if has_value else None
             lesson_copy[known_field] = is_known
 
-            if not is_known and value:
+            if is_known is False:
                 unknown.add(value)
 
             enriched.append(lesson_copy)

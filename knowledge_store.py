@@ -169,6 +169,14 @@ class KnowledgeStore:
 
         path = Path(path).resolve()
         content = path.read_bytes()
+        snapshot = Path(str(path) + '.review.json')
+        snapshot_rows = defaultdict(list)
+        if snapshot.exists():
+            saved = json.loads(snapshot.read_text(encoding='utf-8'))
+            if saved.get('schema_version') not in (1, 2):
+                raise ValueError('Unknown schedule snapshot version')
+            for saved_row in saved['rows']:
+                snapshot_rows[tuple(saved_row.get(k, '') for k in (*CONTEXT, 'part', 'subgroup'))].append(saved_row)
         digest = hashlib.sha256(content).hexdigest()
         with self.connect() as db:
             if db.execute("SELECT id FROM archive_files WHERE path=? AND sha256=?", (str(path), digest)).fetchone():
@@ -188,6 +196,13 @@ class KnowledgeStore:
                 output = []
                 for _, row in rows:
                     lesson = records(signature([row]))[0]
+                    if 'annotation' in row and 'annotations' not in row:
+                        # Import edited scalar values while retaining unchanged rich notes.
+                        from csv_review import lessons as csv_lessons
+                        matches = snapshot_rows.get(tuple(row.get(k, '') for k in (*CONTEXT, 'part', 'subgroup')), [])
+                        metadata = {k: matches[0].get(k, '') for k in ('annotations', 'diagnostics')} if len(matches) == 1 else {}
+                        parsed = csv_lessons([{**metadata, **row}], validate_slots=False)[0]
+                        lesson.update({k: parsed[k] for k in ('annotations', 'diagnostics')})
                     for field in ('annotations', 'diagnostics'):
                         if row.get(field):
                             value = json.loads(row[field])

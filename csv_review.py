@@ -13,12 +13,19 @@ from review_queue import CONTEXT_FIELDS, item_id
 from schedule_csv import write_schedule, annotation_text
 
 
-def group(rows):
+def group(rows, original=None):
     result = defaultdict(list)
+    identities = {item_id(raw, json.loads(context)): (raw, context) for raw, context in (original or {})}
     for row in rows:
         if None in row or any(v is None for v in row.values()):
             raise ValueError('Повреждённая строка CSV')
         context = {k: row[k] for k in CONTEXT_FIELDS}
+        source = identities.get(row.get('review_cell_id'))
+        if source:
+            if row['raw_cell'] != source[0] or row['sheet_name'] != json.loads(source[1])['sheet_name']:
+                raise ValueError('Изменены raw_cell или исходный лист. Импорт отменён.')
+            result[source].append(row)
+            continue
         if row.get('review_cell_id') and row['review_cell_id'] != item_id(row['raw_cell'], context):
             raise ValueError('review_cell_id не соответствует raw_cell и контексту. ID нельзя менять.')
         result[(row['raw_cell'], encode(context))].append(row)
@@ -53,7 +60,7 @@ def baseline(path):
     sidecar = Path(str(path) + '.review.json')
     if sidecar.exists():
         saved = read_json(sidecar)
-        if saved.get('schema_version') != 1:
+        if saved.get('schema_version') not in (1, 2):
             raise ValueError('Неизвестная версия исходного снимка')
         return saved['rows']
     stamp = path.stem.removeprefix('schedule_from_google_')
@@ -61,17 +68,17 @@ def baseline(path):
     if len(runs) != 1:
         raise ValueError('Не найден однозначный исходный результат. Нужен .review.json рядом с CSV.')
     stream = io.StringIO(newline='')
-    write_schedule(stream, read_json(runs[0])['final_output'])
+    write_schedule(stream, read_json(runs[0])['final_output'], technical=True)
     return list(csv.DictReader(io.StringIO(stream.getvalue())))
 
 
 def inspect(path, delete_cells=()):
+    original = group(baseline(path))
     with path.open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)
         if not {'review_action', 'review_comment'} <= set(reader.fieldnames or []):
             raise ValueError('Добавьте столбцы review_action и review_comment или используйте новую выгрузку.')
-        current = group(list(reader))
-    original = group(baseline(path))
+        current = group(list(reader), original)
     original_ids = {item_id(raw, json.loads(context)): (raw, context) for raw, context in original}
     deletions = set(delete_cells)
     if deletions - original_ids.keys():
@@ -90,6 +97,12 @@ def inspect(path, delete_cells=()):
     for key, rows in current.items():
         raw, encoded = key
         old = original[key]
+        original_context = json.loads(encoded)
+        if any(any(row[k] != str(original_context[k]) for k in CONTEXT_FIELDS) for row in rows):
+            warnings.append(dict(id=item_id(raw, original_context), message=
+                'Изменены дата, пара или группа: правки сохранены только в CSV. '
+                'Вся ячейка исключена из подтверждений БД, чтобы не обучаться на неверном контексте.'))
+            continue
         count_changed = len(rows) != len(old)
         if any(r.get('review_cell_id') for r in old) and not all(r.get('review_cell_id') for r in rows):
             raise ValueError('В новых строках нужно сохранить review_cell_id исходной ячейки.')
@@ -101,7 +114,15 @@ def inspect(path, delete_cells=()):
                 raise ValueError('Новый состав занятий нужно явно подтвердить: confirm_structure во всех оставшихся/добавленных строках ячейки.')
             if not all(r.get('review_cell_id') for r in rows):
                 raise ValueError('Для изменения состава занятий нужен review_cell_id. Используйте новую выгрузку.')
-        before, after = lessons(old, validate_slots=False), lessons(rows)
+        # Restore hidden lesson metadata only for an unambiguous original slot.
+        # Explicit columns in legacy CSVs retain their former editing semantics.
+        enriched = []
+        for row in rows:
+            matches = [r for r in old if all((r.get(f) or '0') == (row.get(f) or '0')
+                                            for f in ('part', 'subgroup'))]
+            metadata = {f: matches[0].get(f, '') for f in ('annotations', 'diagnostics')} if len(matches) == 1 else {}
+            enriched.append({**metadata, **row})
+        before, after = lessons(old, validate_slots=False), lessons(enriched)
         changed = encode(sorted(before, key=encode)) != encode(sorted(after, key=encode))
         context = json.loads(encoded)
         key_id = item_id(raw, context)
@@ -125,6 +146,8 @@ def inspect(path, delete_cells=()):
                           prior_confirmation_ids=[r.get('prior_confirmation_ids','') for r in old
                                                   if r.get('prior_confirmation_ids')],
                           changed=changed, comment='; '.join(comments), structure_changed=count_changed,
+                          classroom_proposals=[r['classroom_proposal'] for r in old if r.get('classroom_proposal')],
+                          subject_proposals=[r['subject_proposal'] for r in old if r.get('subject_proposal')],
                           teacher_proposals=[{k: row.get(k, '') for k in ('teacher_original', 'suggested_teacher',
                               'teacher_proposal_applied', 'teacher_proposal_policy', 'teacher_model_sha256',
                               'teacher_history_policy', 'teacher_history_sha256', 'teacher_history_confirmation_ids')}
@@ -161,6 +184,15 @@ def apply(store, plans, reviewer, csv_hash):
                         + '; teacher_proposals=' + encode(plan.get('teacher_proposals', []))
                         + '; prior_confirmation_ids=' + encode(plan.get('prior_confirmation_ids', [])))
             evidence += '; extraction_proposals=' + encode(plan.get('extraction_proposals', []))
+            evidence += '; classroom_proposals=' + encode(plan.get('classroom_proposals', []))
+            evidence += '; subject_proposals=' + encode(plan.get('subject_proposals', []))
+            from subject_feedback import classify
+            feedback = classify(plan.get('subject_proposals', []), plan['lessons'])
+            old_slots = sorted((r.get('part',0),r.get('subgroup',0)) for r in plan.get('before',[]))
+            new_slots = sorted((r.get('part',0),r.get('subgroup',0)) for r in plan['lessons'])
+            if plan.get('structure_changed') or old_slots != new_slots:
+                for row in feedback: row['status'] = 'unresolved_structure'
+            evidence += '; subject_feedback=' + encode(feedback)
             store.confirm(plan['raw_cell'], plan['context'], plan['lessons'], reviewer, evidence, _db=db)
             for correction_id in revoke:
                 db.execute('INSERT INTO correction_revocations VALUES(?,?,?,?)',

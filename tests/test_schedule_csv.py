@@ -14,7 +14,7 @@ class AnnotationExportTests(unittest.TestCase):
         lesson = dict(subject='Физика', annotations=notes, annotation='устаревшая строка')
         before = copy.deepcopy(lesson)
         stream = io.StringIO(newline='')
-        write_schedule(stream, [lesson])
+        write_schedule(stream, [lesson], technical=True)
         row, = csv.DictReader(io.StringIO(stream.getvalue(), newline=''))
         self.assertEqual(row['annotation'], 'Консультация, Самостоятельная работа')
         self.assertEqual(json.loads(row['annotations']), notes)

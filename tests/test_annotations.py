@@ -98,7 +98,7 @@ class AnnotationTests(unittest.TestCase):
         raw = 'Физика (СР 1ч) Иванов И.И. (100)'
         lessons = Sheet('1 курс', [[], ['', '', 'А'], ['21.05', '1', raw]]).lessons
         stream = io.StringIO()
-        write_schedule(stream, lessons)
+        write_schedule(stream, lessons, technical=True)
         stream.seek(0)
         row, = list(csv.DictReader(stream))
         self.assertEqual(FIELDNAMES[3:6], ['subject', 'annotation', 'teacher'])
