@@ -19,12 +19,17 @@ REMOTE = '/home/eazy/worker_data'
 CONFIG = ROOT / 'config/delivery.local.json'
 
 
-def pair(data):
+def pair(data, schedule=None):
     candidates = sorted(p for p in data.glob('schedule_from_google_*.csv')
                         if re.fullmatch(r'schedule_from_google_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.csv', p.name))
     if not candidates:
         raise ValueError('Не найден CSV расписания.')
-    schedule = candidates[-1]
+    if schedule is None:
+        schedule = candidates[-1]
+    else:
+        schedule = Path(schedule)
+        if schedule not in candidates or schedule.resolve().parent != data.resolve():
+            raise ValueError('Выберите CSV расписания из папки data.')
     groups = schedule.with_name(schedule.name.replace('schedule_', 'groups_', 1)).with_suffix('.txt')
     if not groups.is_file():
         raise ValueError(f'Для последнего CSV нет файла групп того же запуска: {groups.name}')
@@ -123,15 +128,35 @@ print('OK')
 '''
 
 
-def run_remote(key, payload):
-    subprocess.run(['ssh', '-p', '22', '-i', str(key), '-o', 'IdentitiesOnly=yes',
-        '-o', 'StrictHostKeyChecking=ask', HOST, 'python3 -c ' + shlex.quote(REMOTE_SCRIPT)],
-        input=json.dumps(payload), text=True, check=True)
+def transport(command, payload, interactive):
+    options = dict(input=payload, text=True, check=True)
+    if not interactive:
+        options.update(capture_output=True, timeout=180)
+        if os.name == 'nt': options['creationflags'] = subprocess.CREATE_NO_WINDOW
+    try:
+        subprocess.run(command, **options)
+    except subprocess.CalledProcessError as exc:
+        if interactive: raise
+        raise ValueError('SSH/SFTP: '+(exc.stderr or 'Ошибка подключения')[-2000:].strip()+
+            '. При запросе пароля ключа или доверия серверу выполните send_results.py в терминале; '
+            'для веб-отправки зашифрованный ключ должен быть доступен через ssh-agent.') from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError('SSH/SFTP не ответил за 180 секунд. Доставка на сервер не подтверждена.') from exc
 
 
-def remote_delivery(files, key):
+def ssh_options(interactive):
+    return ['-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking='+('ask' if interactive else 'yes')] + (
+        [] if interactive else ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15'])
+
+
+def run_remote(key, payload, interactive=True):
+    transport(['ssh', '-p', '22', '-i', str(key), *ssh_options(interactive),
+        HOST, 'python3 -c ' + shlex.quote(REMOTE_SCRIPT)], json.dumps(payload), interactive)
+
+
+def remote_delivery(files, key, *, interactive=True):
     stage = '.delivery-' + secrets.token_hex(16)
-    run_remote(key, dict(action='prepare', stage=stage))
+    run_remote(key, dict(action='prepare', stage=stage), interactive)
     # Paths contain generated filenames; reject line breaks before forming SFTP commands.
     def quote(value):
         text = str(value).replace('\\', '/')
@@ -140,16 +165,17 @@ def remote_delivery(files, key):
         return '"' + text.replace('"', '\\"') + '"'
     commands = '\n'.join('put ' + quote(p.resolve()) + ' ' + quote(REMOTE + '/' + stage + '/' + p.name) for p in files)
     # Interactive mode permits encrypted keys; the commit independently verifies every upload.
-    subprocess.run(['sftp', '-P', '22', '-i', str(key), '-o', 'IdentitiesOnly=yes',
-                    '-o', 'StrictHostKeyChecking=ask', HOST], input=commands+'\nbye\n', text=True, check=True)
-    run_remote(key, dict(action='commit', stage=stage, files={p.name: sha(p) for p in files}))
+    transport(['sftp', '-P', '22', '-i', str(key), *ssh_options(interactive), HOST], commands+'\nbye\n', interactive)
+    run_remote(key, dict(action='commit', stage=stage, files={p.name: sha(p) for p in files}), interactive)
 
 
-def choose_key(explicit):
+def choose_key(explicit, *, interactive=True):
     key = explicit
     if key is None and CONFIG.exists():
         key = Path(json.loads(CONFIG.read_text(encoding='utf-8'))['key_path'])
     if key is None:
+        if not interactive:
+            raise ValueError('SSH-ключ ещё не настроен. Один раз выполните python send_results.py --key ПУТЬ_К_КЛЮЧУ в терминале.')
         import tkinter as tk
         from tkinter import filedialog
         window = tk.Tk()
@@ -168,24 +194,17 @@ def choose_key(explicit):
         header = stream.readline().strip()
     if not header.startswith(b'-----BEGIN ') or b'PRIVATE KEY-----' not in header:
         raise ValueError('Нужен приватный ключ OpenSSH/PEM, не .pub и не PuTTY .ppk.')
-    CONFIG.parent.mkdir(exist_ok=True)
-    CONFIG.write_text(json.dumps(dict(key_path=str(key.resolve())), ensure_ascii=False, indent=2), encoding='utf-8')
+    if interactive:
+        CONFIG.parent.mkdir(exist_ok=True)
+        CONFIG.write_text(json.dumps(dict(key_path=str(key.resolve())), ensure_ascii=False, indent=2), encoding='utf-8')
     return key
 
 
-def main():
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--check', action='store_true', help='Только показать файлы и назначения')
-    cli.add_argument('--key', type=Path, help='Приватный ключ; путь запоминается локально')
-    cli.add_argument('--local-only', action='store_true')
-    args = cli.parse_args()
-    files = pair(ROOT / 'data')
-    print('Будут отправлены: ' + ', '.join(p.name for p in files))
-    print(f'Локально: {LOCAL}\nСервер: {HOST}:{REMOTE}\nСтарое содержимое назначений будет заменено.')
+def deliver(files, *, key=None, local_only=False, interactive=True, progress=None):
+    progress = progress or (lambda phase, status: None)
+    progress('prepare', 'running')
     inspect_destination(LOCAL, LOCAL)
-    if args.check:
-        return
-    key = None if args.local_only else choose_key(args.key)
+    key = None if local_only else choose_key(key, interactive=interactive)
     if key and any(shutil.which(name) is None for name in ('ssh', 'sftp')):
         raise ValueError('Не найдены ssh/sftp из Windows OpenSSH')
     with tempfile.TemporaryDirectory(prefix='delivery_') as tmp:
@@ -197,15 +216,34 @@ def main():
             if sha(saved) != before or sha(file) != before:
                 raise ValueError('Исходный файл изменился во время подготовки')
             snapshot.append(saved)
+        progress('prepare', 'done')
+        progress('local', 'running')
         local_delivery(snapshot)
-        print('Локальная папка: готово.', flush=True)
+        progress('local', 'done')
         if key:
-            try:
-                remote_delivery(snapshot, key)
-            except Exception:
-                print('Локальная копия готова, доставка на сервер не подтверждена. Проверьте ошибку выше.', flush=True)
-                raise
-            print('Сервер: готово.', flush=True)
+            progress('remote', 'running')
+            remote_delivery(snapshot, key, interactive=interactive)
+            progress('remote', 'done')
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--check', action='store_true', help='Только показать файлы и назначения')
+    cli.add_argument('--key', type=Path, help='Приватный ключ; путь запоминается локально')
+    cli.add_argument('--local-only', action='store_true')
+    cli.add_argument('--file', type=Path, help='Конкретный CSV из data вместо последнего')
+    args = cli.parse_args()
+    files = pair(ROOT / 'data', args.file.resolve() if args.file else None)
+    print('Будут отправлены: ' + ', '.join(p.name for p in files))
+    print(f'Локально: {LOCAL}\nСервер: {HOST}:{REMOTE}\nСтарое содержимое назначений будет заменено.')
+    inspect_destination(LOCAL, LOCAL)
+    if args.check:
+        return
+    def progress(phase, status):
+        if status == 'done':
+            print({'prepare':'Файлы подготовлены.', 'local':'Локальная папка: готово.',
+                   'remote':'Сервер: готово.'}[phase], flush=True)
+    deliver(files, key=args.key, local_only=args.local_only, progress=progress)
     print('Файлы доставлены.')
 
 

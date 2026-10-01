@@ -29,6 +29,24 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'того же запуска'):
             pair(self.data)
 
+    def test_explicit_older_pair_and_outside_path(self):
+        (self.data / 'schedule_from_google_2026-09-11_10-00.csv').write_text('new')
+        self.assertEqual(pair(self.data,self.files[0]),self.files)
+        with self.assertRaises(ValueError): pair(self.data,self.root/self.files[0].name)
+
+    def test_web_transport_does_not_prompt_and_reports_failure(self):
+        import subprocess
+        from send_results import run_remote
+        with patch('send_results.subprocess.run') as run:
+            run_remote(Path('key'),dict(action='prepare'),interactive=False)
+            command=run.call_args.args[0]
+            self.assertIn('BatchMode=yes',command)
+            self.assertIn('StrictHostKeyChecking=yes',command)
+            self.assertEqual(run.call_args.kwargs['timeout'],180)
+        with patch('send_results.subprocess.run',side_effect=subprocess.CalledProcessError(255,'ssh',stderr='Permission denied')):
+            with self.assertRaisesRegex(ValueError,'Permission denied'):
+                run_remote(Path('key'),{},interactive=False)
+
     def test_local_replaces_all_contents_after_staging(self):
         (self.target / 'old_dir').mkdir()
         (self.target / 'old_dir/file').write_text('old')
