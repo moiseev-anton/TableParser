@@ -1,0 +1,5 @@
+{
+  "enabled": true,
+  "automatic_verified_spelling": true,
+  "pairs": "data/subject_review/2026-09-17/pairs.json"
+}
