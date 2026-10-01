@@ -66,6 +66,7 @@ def prefill(lessons, items, ctx, *, predict=None, model_sha256=None, config_path
     for item in items:
         rows=indexed.get(item['id'],[])
         if (len(rows)!=1 or item.get('status')!='pending' or item.get('prior_confirmation_proposal')
+            or 'teacher_vacancy' in rows[0].get('diagnostics',[])
             or rows[0].get('review_status')!='needs_review' or rows[0].get('parse_source')!='parser'
             or not set(item['reasons']) <= ALLOWED or '/' in item['raw_cell']
             or rows[0].get('part',0) or rows[0].get('subgroup',0)):

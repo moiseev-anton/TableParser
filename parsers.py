@@ -150,6 +150,22 @@ def normalize_teacher(raw: str) -> str | None:
     return f"{surname} {initials[0]}.{initials[1]}."
 
 
+def bracketed_lessons(raw, known_subjects=(), known_classrooms=()):
+    """Recognize a complete leading [lesson] followed by another complete lesson."""
+    match = re.fullmatch(r'\s*\[([^\[\]]+)\]\s*/?\s*([^\[\]]+)\s*', raw)
+    if not match:
+        return None
+    pieces = [match[1].strip(), match[2].strip()]
+    decoded = [parse_lesson_cell(piece, known_subjects=known_subjects,
+                                 known_classrooms=known_classrooms) for piece in pieces]
+    if any(len(rows) != 1 or not rows[0].get('subject') or not rows[0].get('teacher')
+           or rows[0].get('subgroup') or rows[0].get('part') for rows in decoded):
+        return None
+    if subject_key(decoded[0][0]['subject']) == subject_key(decoded[1][0]['subject']):
+        return None
+    return pieces
+
+
 def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
     if not raw or raw.strip() in {'', ' ', '-', 'None'}:
         return []
@@ -162,7 +178,9 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
     raw = raw.strip(" /")
 
     # Разбиваем по /
-    sub_parts = split_lesson_parts(raw, SUBJECTS_SWAPS.values())
+    sub_parts = bracketed_lessons(raw, known_subjects, known_classrooms)
+    if sub_parts is None:
+        sub_parts = split_lesson_parts(raw, SUBJECTS_SWAPS.values())
 
     # Fallback: если нет /, но два преподавателя — разбиваем по второй фамилии
     if len(sub_parts) == 1:
@@ -233,7 +251,18 @@ def parse_lesson_cell(raw: str, *, known_subjects=(), known_classrooms=()):
 
         # ────────────────────────────────────────────────
         # Учитель — последняя фамилия + инициалы
-        subject_part, teacher = extract_teacher(content, known_subjects)
+        vacancy = re.search(r'(?<!\w)вакансия\s*$', content, re.IGNORECASE)
+        prefix = content[:vacancy.start()].strip() if vacancy else ''
+        known_keys = {subject_key(s).rstrip('.') for s in known_subjects}
+        vacancy_position = (vacancy is not None
+            and subject_key(content).rstrip('.') not in known_keys
+            and ((not prefix and main_subject is not None)
+                 or (prefix and subject_key(prefix).rstrip('.') in known_keys)))
+        if vacancy_position:
+            subject_part, teacher = prefix, None
+            diagnostics.append('teacher_vacancy')
+        else:
+            subject_part, teacher = extract_teacher(content, known_subjects)
         if '(' in subject_part or ')' in subject_part:
             diagnostics.append('unresolved_parenthesis')
 

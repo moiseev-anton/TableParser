@@ -40,10 +40,11 @@ def process_lessons(lessons, ctx):
             if decision['status'] == 'conflict':
                 reasons.append('conflicting_confirmations')
             for row in current:
-                reasons.extend(row.get('diagnostics', []))
+                reasons.extend(d for d in row.get('diagnostics', []) if d != 'teacher_vacancy')
                 if not row.get('subject'):
                     reasons.append('missing_subject')
-                if not row.get('teacher') and not any(a['kind'] == 'self_study' for a in row.get('annotations', [])):
+                if (not row.get('teacher') and 'teacher_vacancy' not in row.get('diagnostics', [])
+                        and not any(a['kind'] == 'self_study' for a in row.get('annotations', []))):
                     reasons.append('missing_teacher')
                 for field, service in (('teacher', ctx.teacher_service), ('classroom', ctx.classroom_service)):
                     if row.get(field):
