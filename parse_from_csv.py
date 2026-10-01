@@ -21,6 +21,12 @@ from repeated_confirmations import prefill_repeated_confirmations
 from verified_warning_reuse import reuse as reuse_verified_warnings
 from verified_teacher_reuse import reuse as reuse_verified_teachers
 from csv_extraction_proposals import prefill as prefill_extraction_proposals
+from classroom_proposals import prefill as prefill_classroom_proposals
+from csv_subject_proposals import attach as attach_subject_proposals
+from verified_classroom_reuse import reuse as reuse_verified_classrooms
+from parse_summary import summarize, print_summary
+from teacher_catalog_format import canonicalize as canonicalize_teacher_format
+from review_explanations import attach as attach_review_explanations
 
 
 def main_parse_raw():
@@ -54,13 +60,18 @@ def main_parse_raw():
         print("Не было найдено ни одного урока")
 
     parser_lessons = all_lessons
-    all_lessons, review_items = process_lessons(parser_lessons, ctx)
+    all_lessons = canonicalize_teacher_format(parser_lessons,
+        ctx.teacher_service.repo if ctx.teacher_service else None)
+    all_lessons, review_items = process_lessons(all_lessons, ctx)
     all_lessons, review_items = reuse_verified_teachers(all_lessons, review_items, ctx)
     all_lessons, review_items = reuse_verified_warnings(all_lessons, review_items, ctx)
+    all_lessons, review_items = reuse_verified_classrooms(all_lessons, review_items, ctx)
     all_lessons = prefill_repeated_confirmations(all_lessons, review_items, ctx)
     all_lessons = prefill_extraction_proposals(all_lessons, review_items, ctx)
     attach_teacher_suggestions(review_items, ctx)
     all_lessons = prefill_teacher_proposals(all_lessons, review_items, ctx)
+    all_lessons = prefill_classroom_proposals(all_lessons, review_items, ctx)
+    all_lessons = attach_subject_proposals(all_lessons, review_items, ctx)
     check_for_duplicates(all_lessons)
 
     # 4–5. Проверяем по локальным справочникам; API обновляется отдельно.
@@ -73,6 +84,8 @@ def main_parse_raw():
         all_lessons = ctx.classroom_service.enrich(all_lessons)
 
     # 6. Сохраняем финальные файлы
+    all_lessons = attach_review_explanations(all_lessons, review_items)
+    summary = summarize(parser_lessons, all_lessons, review_items, settings.DATA_DIR / 'review')
     timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M')
     review_dir = settings.DATA_DIR / 'review' / datetime.now().strftime('%Y-%m-%d_%H-%M-%S-%f')
     write_queue(review_dir, review_items, parser_output=parser_lessons, final_output=all_lessons)
@@ -89,6 +102,7 @@ def main_parse_raw():
     print(f"   Уроки:  {lessons_filename} ({len(all_lessons)} строк)")
     print(f"   Группы: {groups_filename} ({len(all_groups)} шт)")
     print(f"   Проверка: {review_dir} ({len(review_items)} ячеек)")
+    print_summary(summary)
 
 
 if __name__ == '__main__':
