@@ -14,7 +14,7 @@ def category(reason):
         return 'teacher'
     if reason == 'unknown_classroom':
         return 'classroom'
-    if reason == 'missing_subject':
+    if reason in {'missing_subject','subject_suggestion'}:
         return 'subject'
     if reason.endswith('_catalog_unavailable'):
         return 'catalog'
@@ -44,6 +44,7 @@ def summarize_items(items):
 
 def report(review_root, output):
     runs, latest, hashes = [], {}, {}
+    seen_occurrences, seen_surfaces = set(), set()
     for directory in sorted(p for p in review_root.iterdir() if p.is_dir()):
         items = []
         for path in sorted(directory.glob('*.json')):
@@ -63,6 +64,13 @@ def report(review_root, output):
             continue
         entry = dict(run=directory.name, **summarize_items(items), total_cells=None,
                      total_lessons=None, queued_fraction=None, confirmed_memory_cells=None)
+        surfaces={(i['raw_cell'],i['context']['sheet_name'],i['context']['group']) for i in items}
+        entry['repeat_occurrences']=sum(i['id'] in seen_occurrences for i in items)
+        entry['repeat_raw_group_new_occurrences']=sum(i['id'] not in seen_occurrences and
+            (i['raw_cell'],i['context']['sheet_name'],i['context']['group']) in seen_surfaces for i in items)
+        entry['new_review_occurrences']=len(items)-entry['repeat_occurrences']-entry['repeat_raw_group_new_occurrences']
+        seen_occurrences.update(i['id'] for i in items)
+        seen_surfaces.update(surfaces)
         if run_path.exists():
             run = read_json(run_path)
             hashes[str(run_path.resolve())] = digest(run_path)
@@ -73,6 +81,11 @@ def report(review_root, output):
             entry.update(total_cells=total, total_lessons=len(rows),
                          queued_fraction=len(items)/total if total else None,
                          confirmed_memory_cells=len(cell_ids([r for r in rows if r.get('parse_source') == 'confirmed'])))
+            entry['status_cells']={status:len(cell_ids([r for r in rows if r.get('review_status')==status]))
+                                   for status in ('parsed','confirmed','needs_review')}
+            entry['automatic_rule_cells']=len(cell_ids([r for r in rows if r.get('automatic_review_rule')]))
+            entry['automatic_rule_cells_without_review']=len(cell_ids([r for r in rows
+                if r.get('automatic_review_rule') and r.get('review_status')!='needs_review']))
         runs.append(entry)
     unique = list(latest.values())
     summary = dict(runs=runs, unique_occurrences=summarize_items(unique),
@@ -106,6 +119,14 @@ def report(review_root, output):
               'Статусы JSON могут отставать от подтверждений в БД: этот отчёт не создаёт новую очередь. '
               'Сравниваемые выгрузки перекрываются и имеют разный объём; доля очереди не равна доле ошибок. '
               'Отсутствие категории означает отсутствие такой причины в сохранённых очередях, а не идеальную обработку поля.']
+    lines += ['', '## Повторы и автоматические правила', '',
+              '| Запуск | Новые | То же занятие повторно | Та же строка/группа на другом занятии | Правило без ревью |',
+              '|---|---:|---:|---:|---:|']
+    for run in runs:
+        lines.append('| '+ ' | '.join(str(run.get(k,'—')) for k in ('run','new_review_occurrences',
+            'repeat_occurrences','repeat_raw_group_new_occurrences','automatic_rule_cells_without_review'))+' |')
+    lines += ['', 'Повтор означает прежнее появление в очереди, не обязательно прежнее подтверждение. '
+              'Срабатывание правила без ревью не является измерением сэкономленного времени.']
     (output / 'README.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     print(summary['unique_occurrences'])
 

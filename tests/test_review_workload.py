@@ -35,6 +35,29 @@ class WorkloadTests(unittest.TestCase):
             self.assertEqual(summary['unique_occurrences']['saved_statuses'], {'confirmed': 1})
             self.assertEqual(summary['runs'][0]['total_cells'], 1)
             self.assertEqual(summary['runs'][0]['total_lessons'], 2)
+            self.assertEqual(summary['runs'][0]['new_review_occurrences'],1)
+            self.assertEqual(summary['runs'][1]['repeat_occurrences'],1)
+            self.assertEqual(summary['runs'][1]['repeat_raw_group_new_occurrences'],0)
+
+    def test_same_raw_on_new_date_and_automatic_rules_count_cells(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for day in ('01','02'):
+                folder=root/'review'/day
+                folder.mkdir(parents=True)
+                context=dict(sheet_name='1',group='A',date='2026-09-'+day,lesson_number='1')
+                raw='Физика Иванов'
+                save_json(folder/'case.json',dict(id=item_id(raw,context),raw_cell=raw,context=context,
+                    reasons=['subject_suggestion'],status='pending'))
+                save_json(folder/'run.json',dict(final_output=[dict(context,raw_cell=raw,
+                    review_status='needs_review',automatic_review_rule='room_rule')]))
+            report(root/'review',root/'out')
+            run=read_json(root/'out/summary.json')['runs'][1]
+            self.assertEqual(run['repeat_raw_group_new_occurrences'],1)
+            self.assertEqual(run['new_review_occurrences'],0)
+            self.assertEqual(run['automatic_rule_cells'],1)
+            self.assertEqual(run['automatic_rule_cells_without_review'],0)
+            self.assertEqual(run['categories'],{'subject':1})
 
     def test_empty_run_has_null_fraction(self):
         with tempfile.TemporaryDirectory() as tmp:

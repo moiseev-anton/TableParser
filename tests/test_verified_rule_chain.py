@@ -34,14 +34,15 @@ class ChainTests(unittest.TestCase):
             self.assertEqual(result[0]['review_status'],'parsed')
             self.assertEqual(len(result[0]['automatic_review_rule'].split(';')),2)
             self.assertEqual(source['teacher'],'Иванов В.И.')
-            # A new room still allows identity reuse, but lacks exact warning support.
+            # Literal room changes now allow both identity and parentheses reuse.
             source.update(raw_cell=raw.replace('1207','2303'),classroom='2303')
             rows,items=process_lessons([source],ctx)
             result,queue=warning(*teacher(rows,items,ctx),ctx)
             self.assertEqual(result[0]['teacher'],'Иванов И.В.')
             self.assertEqual(result[0]['classroom'],'2303')
-            self.assertEqual(result[0]['review_status'],'needs_review')
-            self.assertEqual(queue[0]['reasons'],['unresolved_parenthesis'])
+            self.assertEqual(result[0]['review_status'],'parsed')
+            self.assertFalse(queue)
+            self.assertIn('verified_subject_parentheses_layout_v1',result[0]['automatic_review_rule'])
             store.revoke(1,'owner','wrong')
             rows,items=process_lessons([source],ctx)
             result,queue=warning(*teacher(rows,items,ctx),ctx)
